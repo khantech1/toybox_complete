@@ -8,9 +8,12 @@ import '../../models/user_model.dart';
 import '../../models/toy_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/notification_bell.dart';
 import '../../widgets/state_widgets.dart';
-import '../toys/edit_toy_screen.dart';
+import '../contacts/contacts_screen.dart';
+import '../toys/toy_detail_screen.dart';
 import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -20,11 +23,30 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
+enum _ToyFilter { all, listed, unlisted, loans }
+
 class _ProfileScreenState extends State<ProfileScreen> {
   UserModel? _user;
   List<ToyModel> _toys = [];
+  int? _me;
+  _ToyFilter _filter = _ToyFilter.all;
   bool _loading = true;
   String? _error;
+
+  List<ToyModel> get _ownedToys => _toys.where((t) => t.ownerUserId == _me).toList();
+
+  List<ToyModel> get _filteredToys {
+    switch (_filter) {
+      case _ToyFilter.all:
+        return _toys;
+      case _ToyFilter.listed:
+        return _toys.where((t) => t.ownerUserId == _me && t.isListed && !t.isOnLoan).toList();
+      case _ToyFilter.unlisted:
+        return _toys.where((t) => t.ownerUserId == _me && !t.isListed && !t.isOnLoan).toList();
+      case _ToyFilter.loans:
+        return _toys.where((t) => t.isOnLoan).toList();
+    }
+  }
 
   @override
   void initState() {
@@ -38,12 +60,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _error = null;
     });
     try {
+      final me = await SharedPrefs.getUserId();
       final results = await Future.wait([
         ProfileApi.getMe(),
         ToysApi.getMyToys(),
       ]);
       if (mounted) {
         setState(() {
+          _me = me;
           _user = results[0] as UserModel;
           _toys = results[1] as List<ToyModel>;
         });
@@ -89,6 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         title: const Text('Profile'),
         actions: [
+          const NotificationBell(),
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20),
             onPressed: _user == null
@@ -115,6 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     _buildHeader(),
                     _buildStats(),
+                    _buildContactsTile(),
                     _buildMyToys(),
                     const SizedBox(height: 24),
                   ],
@@ -170,21 +196,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildStats() {
+    final owned = _ownedToys;
+    final listed = owned.where((t) => t.isListed && !t.isOnLoan).length;
+    final onLoan = _toys.where((t) => t.isOnLoan).length;
     return Container(
       color: AppColors.surfaceContainer,
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Row(
         children: [
-          _StatTile(value: '${_toys.length}', label: 'TOYS LISTED'),
+          _StatTile(value: '${owned.length}', label: 'TOYS OWNED'),
           Container(width: 1, height: 40, color: AppColors.border),
-          const _StatTile(value: '—', label: 'EXCHANGES'),
+          _StatTile(value: '$listed', label: 'LISTED'),
+          Container(width: 1, height: 40, color: AppColors.border),
+          _StatTile(value: '$onLoan', label: 'ON LOAN'),
         ],
       ),
     );
   }
 
+  Widget _buildContactsTile() {
+    return Container(
+      color: AppColors.surfaceContainer,
+      margin: const EdgeInsets.only(top: 8),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: const BoxDecoration(
+            color: AppColors.primaryLight,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.people_outline, color: AppColors.primary, size: 20),
+        ),
+        title: Text('Contacts', style: AppTextStyles.bodyMed),
+        subtitle: Text('See friends and the toys they own', style: AppTextStyles.labelSec),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ContactsScreen()),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMyToys() {
+    final toys = _filteredToys;
     return Container(
       color: AppColors.surfaceContainer,
       margin: const EdgeInsets.only(top: 8),
@@ -192,27 +248,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('My Toys', style: AppTextStyles.headline),
-              const Spacer(),
-              TextButton(
-                onPressed: () {},
-                child: Text(
-                  'View All',
-                  style: AppTextStyles.label.copyWith(color: AppColors.primary),
-                ),
-              ),
-            ],
+          Text('My Toys', style: AppTextStyles.headline),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _filterChip('All', _ToyFilter.all),
+                _filterChip('Listed', _ToyFilter.listed),
+                _filterChip('Not listed', _ToyFilter.unlisted),
+                _filterChip('Loans', _ToyFilter.loans),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          if (_toys.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+          if (toys.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: Text(
-                  'No toys listed yet. Add your first toy!',
-                  style: TextStyle(color: AppColors.textMuted),
+                  _toys.isEmpty ? 'No toys yet. Add your first toy!' : 'Nothing here.',
+                  style: const TextStyle(color: AppColors.textMuted),
                 ),
               ),
             )
@@ -226,21 +282,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 mainAxisSpacing: 10,
                 childAspectRatio: 0.85,
               ),
-              itemCount: _toys.length,
+              itemCount: toys.length,
               itemBuilder: (_, i) => _ToyGridItem(
-                toy: _toys[i],
-                onEdit: () =>
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => EditToyScreen(toy: _toys[i]),
-                      ),
-                    ).then((r) {
-                      if (r == true || r == 'deleted') _load();
-                    }),
+                toy: toys[i],
+                me: _me,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ToyDetailScreen(toyId: toys[i].toyId),
+                  ),
+                ).then((_) => _load()),
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, _ToyFilter f) {
+    final active = _filter == f;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: active,
+        onSelected: (_) => setState(() => _filter = f),
+        selectedColor: AppColors.primaryLight,
+        labelStyle: AppTextStyles.label.copyWith(
+          color: active ? AppColors.primary : AppColors.textSecondary,
+        ),
+        side: BorderSide(color: active ? AppColors.primary : AppColors.borderMed),
+        showCheckmark: false,
       ),
     );
   }
@@ -270,12 +342,23 @@ class _StatTile extends StatelessWidget {
 
 class _ToyGridItem extends StatelessWidget {
   final ToyModel toy;
-  final VoidCallback onEdit;
-  const _ToyGridItem({required this.toy, required this.onEdit});
+  final int? me;
+  final VoidCallback onTap;
+  const _ToyGridItem({required this.toy, required this.me, required this.onTap});
+
+  (String, Color, Color) get _badge {
+    if (toy.isBorrowedBy(me)) return ('BORROWED', AppColors.primary, AppColors.primaryLight);
+    if (toy.isOnLoan) return ('LENT OUT', AppColors.warning, AppColors.warningLight);
+    if (toy.isListed) return ('LISTED', AppColors.success, AppColors.successLight);
+    return ('MY TOY', AppColors.textSecondary, AppColors.border);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    final (label, color, bg) = _badge;
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
@@ -285,25 +368,16 @@ class _ToyGridItem extends StatelessWidget {
             height: double.infinity,
           ),
         ),
-        // Edit button
         Positioned(
           top: 6,
-          right: 6,
-          child: GestureDetector(
-            onTap: onEdit,
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.92),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Icon(
-                Icons.edit_outlined,
-                size: 14,
-                color: AppColors.textPrimary,
-              ),
+          left: 6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(6),
             ),
+            child: Text(label, style: AppTextStyles.micro.copyWith(color: color, fontSize: 8)),
           ),
         ),
         // Name overlay
@@ -332,6 +406,7 @@ class _ToyGridItem extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }

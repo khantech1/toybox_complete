@@ -12,8 +12,21 @@ class ToyModel {
   final int? conditionStatus;
   final double? value;
 
+  /// Listed for exchange in contacts' catalogs. Unlisted toys are only in "my toys".
+  final bool isListed;
+
+  /// Who has the toy right now; differs from the owner during a temporary exchange.
+  final int currentHolderUserId;
+  final bool isOnLoan;
+
+  // Only filled on detail / catalog / profile views.
+  final int priorityCount;
+  final bool isPrioritizedByMe;
+  final bool hasPendingGift;
+
   // Nested / joined data returned by the API
   final UserModel? owner;
+  final UserModel? currentHolder;
   final CategoryModel? category;
   final CategoryModel? desiredCategory;
   final List<ToyImageModel> images;
@@ -27,24 +40,41 @@ class ToyModel {
     this.desiredCategoryId,
     this.conditionStatus,
     this.value,
+    this.isListed = true,
+    int? currentHolderUserId,
+    this.isOnLoan = false,
+    this.priorityCount = 0,
+    this.isPrioritizedByMe = false,
+    this.hasPendingGift = false,
     this.owner,
+    this.currentHolder,
     this.category,
     this.desiredCategory,
     this.images = const [],
-  });
+  }) : currentHolderUserId = currentHolderUserId ?? ownerUserId;
 
   factory ToyModel.fromJson(Map<String, dynamic> json) {
+    final ownerId = json['owner_user_id'] as int;
     return ToyModel(
       toyId: json['toy_id'] as int,
-      ownerUserId: json['owner_user_id'] as int,
+      ownerUserId: ownerId,
       toyName: json['toy_name'] as String,
       toyDescription: json['toy_description'] as String?,
       categoryId: json['category_id'] as int?,
       desiredCategoryId: json['desired_category_id'] as int?,
       conditionStatus: json['condition_status'] as int?,
       value: json['value'] != null ? (json['value'] as num).toDouble() : null,
+      isListed: json['is_listed'] as bool? ?? true,
+      currentHolderUserId: json['current_holder_user_id'] as int? ?? ownerId,
+      isOnLoan: json['is_on_loan'] as bool? ?? false,
+      priorityCount: json['priority_count'] as int? ?? 0,
+      isPrioritizedByMe: json['is_prioritized_by_me'] as bool? ?? false,
+      hasPendingGift: json['has_pending_gift'] as bool? ?? false,
       owner: json['owner'] != null
           ? UserModel.fromJson(json['owner'] as Map<String, dynamic>)
+          : null,
+      currentHolder: json['current_holder'] != null
+          ? UserModel.fromJson(json['current_holder'] as Map<String, dynamic>)
           : null,
       category: json['category'] != null
           ? CategoryModel.fromJson(json['category'] as Map<String, dynamic>)
@@ -69,7 +99,12 @@ class ToyModel {
         'desired_category_id': desiredCategoryId,
         'condition_status': conditionStatus,
         'value': value,
+        'is_listed': isListed,
       };
 
   String? get primaryImageUrl => images.isNotEmpty ? images.first.imageUrl : null;
+
+  /// True when [userId] holds this toy on loan but doesn't own it.
+  bool isBorrowedBy(int? userId) =>
+      userId != null && isOnLoan && currentHolderUserId == userId && ownerUserId != userId;
 }

@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/toy_card.dart';
 import '../../widgets/category_chip.dart';
+import '../../widgets/notification_bell.dart';
 import '../../widgets/state_widgets.dart';
 import '../toys/toy_detail_screen.dart';
 import '../exchange/exchange_proposal_screen.dart';
@@ -78,6 +79,7 @@ class _ToyCatalogScreenState extends State<ToyCatalogScreen> {
           'Toy Catalog',
           style: AppTextStyles.headline.copyWith(color: AppColors.primary),
         ),
+        actions: const [NotificationBell()],
       ),
       body: RefreshIndicator(
         onRefresh: _loadData,
@@ -167,7 +169,7 @@ class _ToyCatalogScreenState extends State<ToyCatalogScreen> {
                             builder: (_) =>
                                 ToyDetailScreen(toyId: _toys[i].toyId),
                           ),
-                        ),
+                        ).then((_) => _loadData()),
                         onRequestExchange: () => Navigator.push(
                           context,
                           MaterialPageRoute(

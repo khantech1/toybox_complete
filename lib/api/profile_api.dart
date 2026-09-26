@@ -1,6 +1,7 @@
 import 'dart:io';
 import '../models/user_model.dart';
 import '../models/contact_model.dart';
+import '../models/toy_model.dart';
 import '../utils/constants.dart';
 import '../utils/shared_prefs.dart';
 import 'api_client.dart';
@@ -14,10 +15,18 @@ class ProfileApi {
     return UserModel.fromJson(data as Map<String, dynamic>);
   }
 
-  /// Get any user profile by ID
+  /// Get any user profile by ID (email/phone only for contacts)
   static Future<UserModel> getById(int userId) async {
     final data = await ApiClient.get('${AppConstants.profile}/$userId');
     return UserModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Toys a user owns that the current user may see (listed and unlisted).
+  static Future<List<ToyModel>> getUserToys(int userId) async {
+    final data = await ApiClient.get('${AppConstants.profile}/$userId/toys');
+    return (data as List)
+        .map((e) => ToyModel.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   /// Update current user profile (name, address)

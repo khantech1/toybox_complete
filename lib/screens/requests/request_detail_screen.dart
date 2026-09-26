@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import '../../api/exchange_requests_api.dart';
 import '../../api/api_client.dart';
 import '../../models/exchange_request_model.dart';
+import '../../models/exchange_request_toy_model.dart';
+import '../../models/user_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_snackbar.dart';
+import '../../utils/formatters.dart';
+import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
+import '../../widgets/status_badge.dart';
+import '../contacts/contact_profile_screen.dart';
+import '../toys/toy_detail_screen.dart';
 
 class RequestDetailScreen extends StatefulWidget {
   final int requestId;
@@ -20,6 +27,7 @@ class RequestDetailScreen extends StatefulWidget {
 
 class _RequestDetailScreenState extends State<RequestDetailScreen> {
   ExchangeRequestModel? _request;
+  int? _me;
   bool _loading = true;
   bool _actionLoading = false;
   String? _error;
@@ -36,8 +44,14 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       _error = null;
     });
     try {
+      final me = await SharedPrefs.getUserId();
       final req = await ExchangeRequestsApi.getById(widget.requestId);
-      if (mounted) setState(() => _request = req);
+      if (mounted) {
+        setState(() {
+          _me = me;
+          _request = req;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -45,13 +59,21 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     }
   }
 
-  Future<void> _accept() async {
+  Future<void> _act(
+    Future<ExchangeRequestModel> Function(int) action,
+    String success, {
+    bool pop = false,
+  }) async {
     setState(() => _actionLoading = true);
     try {
-      await ExchangeRequestsApi.accept(widget.requestId);
+      final updated = await action(widget.requestId);
       if (!mounted) return;
-      AppSnackbar.success(context, 'Request accepted!');
-      Navigator.pop(context, true);
+      AppSnackbar.success(context, success);
+      if (pop) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() => _request = updated);
+      }
     } on ApiException catch (e) {
       if (mounted) AppSnackbar.error(context, e.message);
     } finally {
@@ -59,176 +81,142 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     }
   }
 
-  Future<void> _decline() async {
-    final confirm = await showDialog<bool>(
+  Future<bool> _confirm(String title, String body, String action, {bool danger = false}) async {
+    final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Decline Request'),
-        content: const Text('Are you sure you want to decline this exchange?'),
+        title: Text(title),
+        content: Text(body),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Back')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Decline',
-              style: TextStyle(color: AppColors.error),
-            ),
+            child: Text(action, style: TextStyle(color: danger ? AppColors.error : null)),
           ),
         ],
       ),
     );
-    if (confirm != true || !mounted) return;
-    setState(() => _actionLoading = true);
-    try {
-      await ExchangeRequestsApi.decline(widget.requestId);
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } on ApiException catch (e) {
-      if (mounted) AppSnackbar.error(context, e.message);
-    } finally {
-      if (mounted) setState(() => _actionLoading = false);
+    return ok == true && mounted;
+  }
+
+  Future<void> _accept() async {
+    final r = _request!;
+    final ok = await _confirm(
+      'Accept exchange?',
+      r.isTemporary
+          ? 'You will swap toys until ${Formatters.dateTime(r.returnDueAt!)}. Ownership does not change.'
+          : 'Ownership of the toys will be swapped. Received toys go to your toys (not listed).',
+      'Accept',
+    );
+    if (ok) await _act(ExchangeRequestsApi.accept, 'Request accepted!');
+  }
+
+  Future<void> _decline(bool isInitiator) async {
+    final ok = await _confirm(
+      isInitiator ? 'Cancel request' : 'Decline request',
+      isInitiator
+          ? 'Withdraw your exchange request?'
+          : 'Are you sure you want to decline this exchange?',
+      isInitiator ? 'Cancel request' : 'Decline',
+      danger: true,
+    );
+    if (ok) {
+      await _act(
+        ExchangeRequestsApi.decline,
+        isInitiator ? 'Request cancelled' : 'Request declined',
+        pop: true,
+      );
     }
+  }
+
+  Future<void> _confirmReturn() async {
+    final ok = await _confirm(
+      'Confirm return',
+      'Confirm that the toys have been returned to their owners? The loan ends once both of you confirm.',
+      'Confirm',
+    );
+    if (ok) await _act(ExchangeRequestsApi.confirmReturn, 'Return confirmed');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Request Details'),
-        // leading: IconButton(
-        //   icon: const Icon(Icons.arrow_back_ios_rounded, size: 18),
-        //   onPressed: () => Navigator.pop(context),
-        // ),
-      ),
+      appBar: AppBar(title: const Text('Request Details')),
       body: _loading
           ? const LoadingWidget()
           : _error != null
-          ? ErrorWidget2(message: _error!, onRetry: _load)
-          : _request == null
-          ? const SizedBox()
-          : _buildBody(),
+              ? ErrorWidget2(message: _error!, onRetry: _load)
+              : _request == null
+                  ? const SizedBox()
+                  : _buildBody(),
     );
   }
 
   Widget _buildBody() {
     final req = _request!;
-    final partnerToys = req.offeredToys;
-    final myToy = req.requestedToys.firstOrNull?.toy;
-    final partner = req.initiator;
-    final partnerOffValue = partnerToys.fold<double>(
-      0,
-      (s, t) => s + (t.toy?.value?.toDouble() ?? 0),
-    );
-    final myOfferValue = req.requestedToys.fold<double>(
-      0,
-      (s, t) => s + (t.toy?.value?.toDouble() ?? 0),
-    );
+    final isInitiator = req.isInitiator(_me);
+    final partner = req.partnerFor(_me);
+
+    // From the viewer's perspective: what they give and what they get.
+    final myToys = isInitiator ? req.offeredToys : req.requestedToys;
+    final theirToys = isInitiator ? req.requestedToys : req.offeredToys;
+    final myValue = isInitiator ? req.offeredTotalValue : req.requestedTotalValue;
+    final theirValue = isInitiator ? req.requestedTotalValue : req.offeredTotalValue;
 
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: RefreshIndicator(
+            onRefresh: _load,
+            color: AppColors.primary,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                // Partner offered toys
-                Text('PARTNER OFFERED TOYS', style: AppTextStyles.microUpper),
-                const SizedBox(height: 8),
-                ...partnerToys.map((t) => _ToyRow(toy: t.toy)),
-
+                _buildHeader(req),
+                if (req.isTemporary) ...[
+                  const SizedBox(height: 16),
+                  _buildLoanPanel(req, isInitiator),
+                ],
                 const SizedBox(height: 20),
 
-                // Your offer
-                Text('YOUR OFFER', style: AppTextStyles.microUpper),
+                Text(
+                  req.isTemporary ? 'YOU WILL BORROW' : 'YOU WILL RECEIVE',
+                  style: AppTextStyles.microUpper,
+                ),
                 const SizedBox(height: 8),
-                _ToyRow(toy: myToy, showChevron: true),
+                ...theirToys.map((t) => _ToyRow(entry: t)),
+                const SizedBox(height: 16),
 
+                Text(
+                  req.isTemporary ? 'YOU WILL LEND' : 'YOU WILL GIVE',
+                  style: AppTextStyles.microUpper,
+                ),
+                const SizedBox(height: 8),
+                ...myToys.map((t) => _ToyRow(entry: t)),
                 const SizedBox(height: 20),
 
-                // Partner info
                 if (partner != null) ...[
-                  Text('PARTNER', style: AppTextStyles.microUpper),
+                  Text(isInitiator ? 'REQUESTED FROM' : 'REQUESTED BY', style: AppTextStyles.microUpper),
                   const SizedBox(height: 8),
-                  SectionCard(
-                    child: Row(
-                      children: [
-                        UserAvatar(
-                          imageUrl: partner.profilePic,
-                          name: partner.name,
-                          size: 48,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(partner.name, style: AppTextStyles.title),
-                              if (partner.address != null)
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.location_on_outlined,
-                                      size: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      partner.address!,
-                                      style: AppTextStyles.labelSec,
-                                    ),
-                                  ],
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (partner.rating != null)
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    color: AppColors.star,
-                                    size: 14,
-                                  ),
-                                  Text(
-                                    partner.rating!.toStringAsFixed(1),
-                                    style: AppTextStyles.title.copyWith(
-                                      color: AppColors.star,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text('RATING', style: AppTextStyles.microUpper),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
+                  _buildPartner(partner),
                   const SizedBox(height: 20),
                 ],
 
-                // Value summary
+                if (req.message != null && req.message!.isNotEmpty) ...[
+                  Text('MESSAGE', style: AppTextStyles.microUpper),
+                  const SizedBox(height: 8),
+                  SectionCard(child: Text(req.message!, style: AppTextStyles.body)),
+                  const SizedBox(height: 20),
+                ],
+
                 SectionCard(
                   color: AppColors.surface,
                   child: Column(
                     children: [
-                      _ValueRow(
-                        label: 'Total Request Value',
-                        value: partnerOffValue,
-                      ),
+                      _ValueRow(label: 'Value you receive', value: theirValue),
                       const SizedBox(height: 8),
-                      _ValueRow(
-                        label: 'Total Offer Value',
-                        value: myOfferValue,
-                        highlight: true,
-                      ),
+                      _ValueRow(label: 'Value you give', value: myValue, highlight: true),
                     ],
                   ),
                 ),
@@ -237,116 +225,240 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
             ),
           ),
         ),
-
-        // Accept / Decline buttons (only if pending)
-        if (req.isPending)
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: AppColors.surfaceContainer,
-            child: Column(
-              children: [
-                PrimaryButton(
-                  label: 'Accept Request',
-                  isLoading: _actionLoading,
-                  onTap: _accept,
-                  leading: const Icon(
-                    Icons.check_circle_outline,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: _actionLoading ? null : _decline,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.borderMed),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.cancel_outlined,
-                          size: 18,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Cancel Request',
-                          style: AppTextStyles.button.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        _buildActions(req, isInitiator),
       ],
+    );
+  }
+
+  Widget _buildHeader(ExchangeRequestModel req) {
+    return Row(
+      children: [
+        Icon(
+          req.isTemporary ? Icons.schedule_rounded : Icons.swap_horiz_rounded,
+          color: AppColors.primary,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            req.isTemporary ? 'Temporary exchange' : 'Permanent exchange',
+            style: AppTextStyles.title,
+          ),
+        ),
+        StatusBadge(status: req.isOverdue ? 'overdue' : req.status),
+      ],
+    );
+  }
+
+  Widget _buildLoanPanel(ExchangeRequestModel req, bool isInitiator) {
+    final due = req.returnDueAt;
+    final meConfirmed = req.returnConfirmedBy(_me);
+    final partnerConfirmed =
+        isInitiator ? req.returnConfirmedByReceiver : req.returnConfirmedByInitiator;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: req.isOverdue ? AppColors.errorLight : AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: req.isOverdue ? AppColors.error : AppColors.primaryMed,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (due != null)
+            _loanLine(
+              Icons.event_rounded,
+              req.isReturned ? 'Was due' : req.isOverdue ? 'Overdue since' : 'Return by',
+              Formatters.dateTime(due),
+            ),
+          if (req.loanStartedAt != null)
+            _loanLine(Icons.play_circle_outline, 'Started', Formatters.dateTime(req.loanStartedAt!)),
+          if (req.returnedAt != null)
+            _loanLine(Icons.check_circle_outline, 'Returned', Formatters.dateTime(req.returnedAt!)),
+          if (req.isActiveLoan) ...[
+            const Divider(height: 20),
+            _confirmLine('You', meConfirmed),
+            _confirmLine(req.partnerFor(_me)?.name ?? 'Partner', partnerConfirmed),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _loanLine(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 8),
+          Text('$label: ', style: AppTextStyles.bodySec),
+          Expanded(child: Text(value, style: AppTextStyles.bodyMed)),
+        ],
+      ),
+    );
+  }
+
+  Widget _confirmLine(String who, bool confirmed) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(
+            confirmed ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 16,
+            color: confirmed ? AppColors.success : AppColors.textMuted,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            confirmed ? '$who confirmed the return' : '$who has not confirmed yet',
+            style: AppTextStyles.bodySec,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPartner(UserModel partner) {
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ContactProfileScreen(userId: partner.userId)),
+      ),
+      child: SectionCard(
+        child: Row(
+          children: [
+            UserAvatar(imageUrl: partner.profilePic, name: partner.name, size: 48),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(partner.name, style: AppTextStyles.title),
+                  if (partner.address != null)
+                    Text(partner.address!, style: AppTextStyles.labelSec),
+                ],
+              ),
+            ),
+            if (partner.rating != null)
+              Row(
+                children: [
+                  const Icon(Icons.star_rounded, color: AppColors.star, size: 14),
+                  Text(
+                    partner.rating!.toStringAsFixed(1),
+                    style: AppTextStyles.title.copyWith(color: AppColors.star),
+                  ),
+                ],
+              ),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActions(ExchangeRequestModel req, bool isInitiator) {
+    Widget? content;
+
+    if (req.isPending && !isInitiator) {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PrimaryButton(
+            label: 'Accept Request',
+            isLoading: _actionLoading,
+            onTap: _accept,
+            leading: const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
+          ),
+          const SizedBox(height: 10),
+          SecondaryButton(
+            label: 'Decline',
+            onTap: _actionLoading ? null : () => _decline(false),
+          ),
+        ],
+      );
+    } else if (req.isPending && isInitiator) {
+      content = SecondaryButton(
+        label: 'Cancel Request',
+        onTap: _actionLoading ? null : () => _decline(true),
+      );
+    } else if (req.isActiveLoan) {
+      content = req.returnConfirmedBy(_me)
+          ? Text(
+              'Waiting for ${req.partnerFor(_me)?.name ?? 'your partner'} to confirm the return.',
+              style: AppTextStyles.labelSec,
+              textAlign: TextAlign.center,
+            )
+          : PrimaryButton(
+              label: 'Confirm Toys Returned',
+              isLoading: _actionLoading,
+              onTap: _confirmReturn,
+              leading: const Icon(Icons.assignment_turned_in_outlined, color: Colors.white, size: 18),
+            );
+    }
+
+    if (content == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      color: AppColors.surfaceContainer,
+      child: SafeArea(top: false, child: content),
     );
   }
 }
 
 class _ToyRow extends StatelessWidget {
-  final dynamic toy;
-  final bool showChevron;
-  const _ToyRow({this.toy, this.showChevron = false});
+  final ExchangeRequestToyModel entry;
+  const _ToyRow({required this.entry});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4),
-        ],
-      ),
-      child: Row(
-        children: [
-          AppNetworkImage(
-            imageUrl: toy?.primaryImageUrl,
-            width: 56,
-            height: 56,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(toy?.toyName ?? 'Toy', style: AppTextStyles.bodyMed),
-                if (toy?.conditionStatus != null)
-                  Text(
-                    'Condition: ${toy!.conditionStatus}/10',
-                    style: AppTextStyles.labelSec,
-                  ),
-                if (toy?.value != null)
-                  Text(
-                    'Est. Value: Rs:${toy!.value!.toStringAsFixed(0)}',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.primary,
-                    ),
-                  ),
-              ],
+    final toy = entry.toy;
+    return GestureDetector(
+      onTap: toy == null
+          ? null
+          : () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => ToyDetailScreen(toyId: entry.toyId)),
+              ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 4),
+          ],
+        ),
+        child: Row(
+          children: [
+            AppNetworkImage(
+              imageUrl: toy?.primaryImageUrl,
+              width: 56,
+              height: 56,
+              borderRadius: BorderRadius.circular(10),
             ),
-          ),
-          if (showChevron)
-            const Icon(
-              Icons.chevron_right,
-              color: AppColors.textMuted,
-              size: 20,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(toy?.toyName ?? 'Toy (removed)', style: AppTextStyles.bodyMed),
+                  if (toy?.conditionStatus != null)
+                    Text('Condition: ${toy!.conditionStatus}/10', style: AppTextStyles.labelSec),
+                  Text(
+                    'Value: ${Formatters.money(entry.effectiveValue)}',
+                    style: AppTextStyles.label.copyWith(color: AppColors.primary),
+                  ),
+                ],
+              ),
             ),
-        ],
+            if (toy != null) const Icon(Icons.chevron_right, color: AppColors.textMuted, size: 20),
+          ],
+        ),
       ),
     );
   }
@@ -356,11 +468,7 @@ class _ValueRow extends StatelessWidget {
   final String label;
   final double value;
   final bool highlight;
-  const _ValueRow({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
+  const _ValueRow({required this.label, required this.value, this.highlight = false});
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +477,7 @@ class _ValueRow extends StatelessWidget {
         Text(label, style: AppTextStyles.bodySec),
         const Spacer(),
         Text(
-          'Rs:${value.toStringAsFixed(2)}',
+          'Rs. ${value.toStringAsFixed(2)}',
           style: AppTextStyles.title.copyWith(
             color: highlight ? AppColors.primary : AppColors.textPrimary,
           ),

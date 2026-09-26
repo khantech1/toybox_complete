@@ -40,6 +40,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
   CategoryModel? _desiredCategory;
   int _condition = 5;
   bool _visibleToAll = true;
+  bool _listForExchange = true;
   bool _loading = false;
   bool _initLoading = true;
 
@@ -105,10 +106,16 @@ class _AddToyScreenState extends State<AddToyScreen> {
         value: double.tryParse(_worthCtrl.text.trim()),
         visibleToAll: _visibleToAll,
         visibleToUserIds: _visibleToAll ? null : _selectedContactIds,
+        isListed: _listForExchange,
       );
       await ToysApi.uploadImages(toy.toyId, _images);
       if (!mounted) return;
-      AppSnackbar.success(context, 'Toy posted successfully!');
+      AppSnackbar.success(
+        context,
+        _listForExchange
+            ? 'Toy listed for exchange!'
+            : 'Toy added to your toys. List it any time from Profile.',
+      );
       _resetForm();
     } on ApiException catch (e) {
       if (mounted) AppSnackbar.error(context, e.message);
@@ -129,6 +136,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
       _desiredCategory = null;
       _condition = 5;
       _visibleToAll = true;
+      _listForExchange = true;
       _selectedContactIds = [];
     });
   }
@@ -235,6 +243,38 @@ class _AddToyScreenState extends State<AddToyScreen> {
                 controller: _nameCtrl,
                 textInputAction: TextInputAction.next,
                 validator: (v) => Validators.required(v, field: 'Toy name'),
+              ),
+              const SizedBox(height: 16),
+
+              // ── Listing choice ──────────────────────────────────────────
+              Text('Add To', style: AppTextStyles.microUpper),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.inventory_2_outlined, size: 18),
+                      label: Text('Just my toys'),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.storefront_outlined, size: 18),
+                      label: Text('List for exchange'),
+                    ),
+                  ],
+                  selected: {_listForExchange},
+                  onSelectionChanged: (s) => setState(() => _listForExchange = s.first),
+                  showSelectedIcon: false,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _listForExchange
+                    ? 'Your contacts will see it in their catalog and can request it.'
+                    : 'Only you will see it in your toys. Contacts can still view it on your profile and mark it as a priority.',
+                style: AppTextStyles.labelSec,
               ),
               const SizedBox(height: 16),
 
@@ -476,7 +516,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
               const SizedBox(height: 28),
 
               PrimaryButton(
-                label: 'Post Toy',
+                label: _listForExchange ? 'List Toy' : 'Add to My Toys',
                 isLoading: _loading,
                 onTap: _submit,
                 trailing: const Icon(

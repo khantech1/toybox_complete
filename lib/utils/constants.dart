@@ -1,6 +1,7 @@
 class AppConstants {
   AppConstants._();
-  static const String serverUrl = 'http://toybox.runasp.net';
+  // Reached over USB via `adb reverse tcp:55595 tcp:55595` (router isolates Wi-Fi clients).
+  static const String serverUrl = 'http://127.0.0.1:55595';
   static const String baseUrl = '$serverUrl/api';
 
   static String imageUrl(String? path) {
@@ -44,6 +45,9 @@ class AppConstants {
   static const String profile = '/profile';
   static const String contacts = '/contacts';
   static const String syncContacts = '/contacts/sync';
+
+  static const String gifts = '/gifts';
+  static const String notifications = '/notifications';
 
   // Shared prefs keys
   static const String tokenKey = 'auth_token';

@@ -46,6 +46,9 @@ class _EditToyScreenState extends State<EditToyScreen> {
   late int _condition;
 
   bool _visibleToAll = true;
+  // The API doesn't return current visibility, so only send it if the user changes it.
+  bool _visibilityTouched = false;
+  late bool _isListed;
   bool _loading = false;
   bool _initLoading = true;
 
@@ -62,6 +65,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
     );
 
     _condition = t.conditionStatus ?? 5;
+    _isListed = t.isListed;
 
     _loadInit();
   }
@@ -131,8 +135,10 @@ class _EditToyScreenState extends State<EditToyScreen> {
         desiredCategoryId: _desiredCat?.categoryId,
         conditionStatus: _condition,
         value: double.tryParse(_worthCtrl.text.trim()),
-        visibleToAll: _visibleToAll,
-        visibleToUserIds: _visibleToAll ? null : _selectedContactIds,
+        visibleToAll: _visibilityTouched ? _visibleToAll : null,
+        visibleToUserIds:
+            _visibilityTouched && !_visibleToAll ? _selectedContactIds : null,
+        isListed: _isListed != widget.toy.isListed ? _isListed : null,
       );
 
       if (_newImages.isNotEmpty) {
@@ -299,6 +305,30 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
               const SizedBox(height: 16),
 
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderMed),
+                ),
+                child: SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Listed for exchange', style: AppTextStyles.body),
+                  subtitle: Text(
+                    _isListed
+                        ? 'Shown in your contacts\' catalog'
+                        : 'Only in your toys',
+                    style: AppTextStyles.labelSec,
+                  ),
+                  value: _isListed,
+                  onChanged: (v) => setState(() => _isListed = v),
+                  activeThumbColor: AppColors.primary,
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               Text('Visible To', style: AppTextStyles.microUpper),
               const SizedBox(height: 8),
 
@@ -321,6 +351,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
                       onChanged: (v) {
                         setState(() {
                           _visibleToAll = v;
+                          _visibilityTouched = true;
                           if (v) _selectedContactIds.clear();
                         });
                       },
@@ -366,6 +397,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
                               return GestureDetector(
                                 onTap: () {
                                   setState(() {
+                                    _visibilityTouched = true;
                                     if (selected) {
                                       _selectedContactIds.remove(c.contactId);
                                     } else {

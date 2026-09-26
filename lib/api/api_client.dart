@@ -37,11 +37,23 @@ class ApiClient {
   }
 
   static dynamic _parse(http.Response res) {
-    final body = jsonDecode(res.body);
+    // 204 No Content and some error responses have an empty body.
+    dynamic body;
+    if (res.body.isNotEmpty) {
+      try {
+        body = jsonDecode(res.body);
+      } on FormatException {
+        body = null;
+      }
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return body;
     }
-    final msg = body['message'] ?? body['error'] ?? 'Request failed';
+    final msg = body is Map
+        ? (body['message'] ?? body['error'] ?? 'Request failed')
+        : res.statusCode == 403
+            ? 'You are not allowed to do that'
+            : 'Request failed (${res.statusCode})';
     throw ApiException(msg.toString(), statusCode: res.statusCode);
   }
 

@@ -6,7 +6,10 @@ import '../../models/toy_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_snackbar.dart';
+import '../../utils/formatters.dart';
+import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
@@ -22,8 +25,11 @@ class ExchangeProposalScreen extends StatefulWidget {
 
 class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
   List<ToyModel> _myToys = [];
-  ToyModel? _selected;
+  final Set<int> _selectedIds = {};
   final _msgCtrl = TextEditingController();
+  final _dueCtrl = TextEditingController();
+  bool _temporary = false;
+  DateTime? _returnDue;
   bool _loading = true;
   bool _submitting = false;
   String? _error;
@@ -37,6 +43,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
   @override
   void dispose() {
     _msgCtrl.dispose();
+    _dueCtrl.dispose();
     super.dispose();
   }
 
@@ -46,8 +53,11 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
       _error = null;
     });
     try {
+      final me = await SharedPrefs.getUserId();
       final toys = await ToysApi.getMyToys();
-      if (mounted) setState(() => _myToys = toys);
+      // Only toys I own and currently have can be offered.
+      final offerable = toys.where((t) => t.ownerUserId == me && !t.isOnLoan).toList();
+      if (mounted) setState(() => _myToys = offerable);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -55,17 +65,58 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
     }
   }
 
+  Future<void> _pickReturnDue() async {
+    final now = DateTime.now();
+    final initial = _returnDue ?? now.add(const Duration(days: 7));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Return date',
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: 'Return time',
+    );
+    if (time == null) return;
+
+    setState(() {
+      _returnDue = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _dueCtrl.text = Formatters.dateTime(_returnDue!);
+    });
+  }
+
+  double get _totalOfferedValue => _myToys
+      .where((t) => _selectedIds.contains(t.toyId))
+      .fold<double>(0, (s, t) => s + (t.value ?? 0));
+
   Future<void> _submit() async {
-    if (_selected == null) {
-      AppSnackbar.error(context, 'Please select a toy to offer');
+    if (_selectedIds.isEmpty) {
+      AppSnackbar.error(context, 'Please select at least one toy to offer');
       return;
+    }
+    if (_temporary) {
+      if (_returnDue == null) {
+        AppSnackbar.error(context, 'Choose when the toys should be returned');
+        return;
+      }
+      if (_returnDue!.isBefore(DateTime.now().add(const Duration(hours: 1)))) {
+        AppSnackbar.error(context, 'Return time must be at least 1 hour from now');
+        return;
+      }
     }
     setState(() => _submitting = true);
     try {
       await ExchangeRequestsApi.create(
-        requestedToyId: widget.requestedToy.toyId,
-        offeredToyId: _selected!.toyId,
+        requestedToyIds: [widget.requestedToy.toyId],
+        offeredToyIds: _selectedIds.toList(),
         message: _msgCtrl.text.trim(),
+        temporary: _temporary,
+        returnDueAt: _temporary ? _returnDue : null,
       );
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -209,7 +260,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Choose one of your items to trade',
+                          'Choose one or more of your items to trade',
                           style: AppTextStyles.bodySec,
                         ),
                         const SizedBox(height: 12),
@@ -225,8 +276,14 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                           ..._myToys.map(
                             (t) => _ToyOfferTile(
                               toy: t,
-                              selected: _selected?.toyId == t.toyId,
-                              onTap: () => setState(() => _selected = t),
+                              selected: _selectedIds.contains(t.toyId),
+                              onTap: () => setState(() {
+                                if (_selectedIds.contains(t.toyId)) {
+                                  _selectedIds.remove(t.toyId);
+                                } else {
+                                  _selectedIds.add(t.toyId);
+                                }
+                              }),
                             ),
                           ),
 
@@ -257,6 +314,50 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                         //   ),
                         // ),
                         // const SizedBox(height: 16),
+
+                        // ── Exchange type ───────────────────────────
+                        const SizedBox(height: 8),
+                        Text('EXCHANGE TYPE', style: AppTextStyles.microUpper),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: false,
+                                icon: Icon(Icons.swap_horiz_rounded, size: 18),
+                                label: Text('Permanent'),
+                              ),
+                              ButtonSegment(
+                                value: true,
+                                icon: Icon(Icons.schedule_rounded, size: 18),
+                                label: Text('Temporary'),
+                              ),
+                            ],
+                            selected: {_temporary},
+                            onSelectionChanged: (s) => setState(() => _temporary = s.first),
+                            showSelectedIcon: false,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _temporary
+                              ? 'You swap toys until the return date, then both of you give them back. Ownership does not change.'
+                              : 'Ownership of the toys is swapped for good.',
+                          style: AppTextStyles.labelSec,
+                        ),
+                        if (_temporary) ...[
+                          const SizedBox(height: 10),
+                          AppTextField(
+                            label: 'Return by',
+                            hint: 'Pick date & time',
+                            readOnly: true,
+                            onTap: _pickReturnDue,
+                            controller: _dueCtrl,
+                            suffixIcon: const Icon(Icons.event_rounded, color: AppColors.primary),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
 
                         // ── Optional message ────────────────────────
                         TextField(
@@ -291,14 +392,13 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                           child: Row(
                             children: [
                               Text(
-                                'Total Estimated Value',
+                                'Total Estimated Value (${_selectedIds.length} '
+                                'item${_selectedIds.length == 1 ? '' : 's'})',
                                 style: AppTextStyles.bodySec,
                               ),
                               const Spacer(),
                               Text(
-                                _selected?.value != null
-                                    ? 'Rs:${_selected!.value!.toStringAsFixed(0)}'
-                                    : 'Rs:0',
+                                'Rs:${_totalOfferedValue.toStringAsFixed(0)}',
                                 style: AppTextStyles.title,
                               ),
                             ],
@@ -397,9 +497,8 @@ class _ToyOfferTile extends StatelessWidget {
                 ],
               ),
             ),
-            Radio<int>(
-              value: toy.toyId,
-              groupValue: selected ? toy.toyId : -1,
+            Checkbox(
+              value: selected,
               onChanged: (_) => onTap(),
               activeColor: AppColors.primary,
             ),

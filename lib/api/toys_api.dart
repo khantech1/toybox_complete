@@ -1,4 +1,6 @@
 import 'dart:io';
+import '../models/ownership_history_model.dart';
+import '../models/priority_entry_model.dart';
 import '../models/toy_model.dart';
 import '../utils/constants.dart';
 import 'api_client.dart';
@@ -47,6 +49,7 @@ class ToysApi {
     double? value,
     List<int>? visibleToUserIds,
     bool visibleToAll = true,
+    bool isListed = true,
   }) async {
     final body = <String, dynamic>{
       'toy_name': toyName,
@@ -57,6 +60,7 @@ class ToysApi {
       'value': value,
       'visible_to_all': visibleToAll,
       'visible_to_user_ids': visibleToUserIds,
+      'is_listed': isListed,
     };
     body.removeWhere((key, value) => value == null);
     final data = await ApiClient.post(AppConstants.toys, body);
@@ -74,6 +78,7 @@ class ToysApi {
     double? value,
     List<int>? visibleToUserIds,
     bool? visibleToAll,
+    bool? isListed,
   }) async {
     final body = <String, dynamic>{
       'toy_name': toyName,
@@ -84,6 +89,7 @@ class ToysApi {
       'value': value,
       'visible_to_all': visibleToAll,
       'visible_to_user_ids': visibleToUserIds,
+      'is_listed': isListed,
     };
 
     body.removeWhere((key, value) => value == null);
@@ -95,6 +101,37 @@ class ToysApi {
   /// Delete a toy
   static Future<void> delete(int toyId) async {
     await ApiClient.delete('${AppConstants.toys}/$toyId');
+  }
+
+  /// List (true) or unlist (false) a toy for exchange.
+  static Future<ToyModel> setListing(int toyId, bool isListed) async {
+    final data = await ApiClient.put(
+      '${AppConstants.toys}/$toyId/listing',
+      {'is_listed': isListed},
+    );
+    return ToyModel.fromJson(data['toy'] as Map<String, dynamic>);
+  }
+
+  /// Ownership and loan history, oldest first.
+  static Future<List<OwnershipHistoryModel>> getHistory(int toyId) async {
+    final data = await ApiClient.get('${AppConstants.toys}/$toyId/history');
+    return (data as List)
+        .map((e) => OwnershipHistoryModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<void> addPriority(int toyId) =>
+      ApiClient.post('${AppConstants.toys}/$toyId/priority', {});
+
+  static Future<void> removePriority(int toyId) =>
+      ApiClient.delete('${AppConstants.toys}/$toyId/priority');
+
+  /// Users who want this toy, first come first served (owner only).
+  static Future<List<PriorityEntryModel>> getPriorityQueue(int toyId) async {
+    final data = await ApiClient.get('${AppConstants.toys}/$toyId/priority-queue');
+    return (data as List)
+        .map((e) => PriorityEntryModel.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   /// Upload toy images (up to 5)

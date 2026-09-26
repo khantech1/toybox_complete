@@ -17,21 +17,38 @@ class StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        status.toUpperCase(),
+        _labelFor(status.toLowerCase()),
         style: AppTextStyles.micro.copyWith(color: style.$1),
       ),
     );
   }
 
+  String _labelFor(String s) {
+    switch (s) {
+      case 'active_loan':
+        return 'ON LOAN';
+      case 'overdue':
+        return 'OVERDUE';
+      default:
+        return s.replaceAll('_', ' ').toUpperCase();
+    }
+  }
+
   (Color, Color) _styleFor(String s) {
     switch (s) {
       case 'completed':
+      case 'returned':
+      case 'accepted':
+      case 'listed':
         return (AppColors.success, AppColors.successLight);
       case 'pending':
         return (AppColors.warning, AppColors.warningLight);
-      case 'accepted':
+      case 'active_loan':
+      case 'borrowed':
         return (AppColors.primary, AppColors.primaryLight);
       case 'declined':
+      case 'cancelled':
+      case 'overdue':
         return (AppColors.error, AppColors.errorLight);
       default:
         return (AppColors.textSecondary, AppColors.border);
