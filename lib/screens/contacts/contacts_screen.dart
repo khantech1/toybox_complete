@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../api/profile_api.dart';
+import '../../models/child_model.dart';
 import '../../models/contact_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/contact_sync_helper.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/child_tile.dart';
 import '../../widgets/state_widgets.dart';
+import '../children/birthday_gift_screen.dart';
 import 'contact_profile_screen.dart';
 
 class ContactsScreen extends StatefulWidget {
@@ -19,6 +22,7 @@ class ContactsScreen extends StatefulWidget {
 
 class _ContactsScreenState extends State<ContactsScreen> {
   List<ContactModel> _contacts = [];
+  List<ChildModel> _birthdays = [];
   bool _loading = true;
   bool _syncing = false;
   String? _error;
@@ -38,7 +42,18 @@ class _ContactsScreenState extends State<ContactsScreen> {
       final contacts = await ProfileApi.getContacts();
       contacts.sort((a, b) =>
           (a.contactUser?.name ?? '').toLowerCase().compareTo((b.contactUser?.name ?? '').toLowerCase()));
-      if (mounted) setState(() => _contacts = contacts);
+      List<ChildModel> birthdays = [];
+      try {
+        birthdays = await ProfileApi.getUpcomingBirthdays(days: 30);
+      } on ApiException {
+        // Birthdays are a bonus; keep the contact list usable.
+      }
+      if (mounted) {
+        setState(() {
+          _contacts = contacts;
+          _birthdays = birthdays;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -81,6 +96,56 @@ class _ContactsScreenState extends State<ContactsScreen> {
     } on ApiException catch (e) {
       if (mounted) AppSnackbar.error(context, e.message);
     }
+  }
+
+  String _parentName(ChildModel c) =>
+      c.parent?.name ??
+      _contacts.where((k) => k.contactId == c.parentUserId).firstOrNull?.contactUser?.name ??
+      'a contact';
+
+  Widget _buildBirthdays() {
+    if (_birthdays.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.cake_rounded, color: AppColors.warning, size: 18),
+              const SizedBox(width: 6),
+              Text('UPCOMING BIRTHDAYS', style: AppTextStyles.microUpper),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ..._birthdays.map((c) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ChildTile(
+                  child: c,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => ContactProfileScreen(userId: c.parentUserId)),
+                  ),
+                  trailing: IconButton.filledTonal(
+                    tooltip: 'Send a birthday gift',
+                    icon: const Icon(Icons.card_giftcard_rounded),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BirthdayGiftScreen(
+                          child: c,
+                          parentId: c.parentUserId,
+                          parentName: _parentName(c),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )),
+          Text('CONTACTS', style: AppTextStyles.microUpper),
+        ],
+      ),
+    );
   }
 
   @override
@@ -132,11 +197,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: _contacts.length,
-                          separatorBuilder: (_, __) =>
-                              const Divider(height: 1, indent: 72, color: AppColors.border),
-                          itemBuilder: (_, i) {
-                            final c = _contacts[i];
+                          itemCount: _contacts.length + 1,
+                          separatorBuilder: (_, i) => i == 0
+                              ? const SizedBox.shrink()
+                              : const Divider(height: 1, indent: 72, color: AppColors.border),
+                          itemBuilder: (_, index) {
+                            if (index == 0) return _buildBirthdays();
+                            final c = _contacts[index - 1];
                             final u = c.contactUser;
                             return ListTile(
                               tileColor: AppColors.surfaceContainer,

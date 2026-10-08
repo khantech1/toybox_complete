@@ -441,11 +441,16 @@ class _GiftTile extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      incoming
-                          ? 'From ${other?.name ?? 'a member'}'
-                          : 'To ${other?.name ?? 'a member'}',
-                      style: AppTextStyles.labelSec,
+                    Flexible(
+                      child: Text(
+                        (incoming
+                                ? 'From ${other?.name ?? 'a member'}'
+                                : 'To ${other?.name ?? 'a member'}') +
+                            (gift.childName != null ? ' · 🎂 for ${gift.childName}' : ''),
+                        style: AppTextStyles.labelSec,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const Spacer(),
                     Text(Formatters.relative(gift.createdAt), style: AppTextStyles.labelSec),

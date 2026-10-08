@@ -9,11 +9,13 @@ class GiftsApi {
     required int toyId,
     required int toUserId,
     String? message,
+    int? childId,
   }) async {
     final data = await ApiClient.post(AppConstants.gifts, {
       'toy_id': toyId,
       'to_user_id': toUserId,
       if (message != null && message.isNotEmpty) 'message': message,
+      'child_id': ?childId,
     });
     return GiftModel.fromJson(data['gift'] as Map<String, dynamic>);
   }

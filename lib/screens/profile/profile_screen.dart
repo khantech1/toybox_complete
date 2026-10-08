@@ -8,8 +8,12 @@ import '../../models/user_model.dart';
 import '../../models/toy_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../models/child_model.dart';
+import '../../utils/app_snackbar.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/child_tile.dart';
+import '../children/child_form_sheet.dart';
 import '../../widgets/notification_bell.dart';
 import '../../widgets/state_widgets.dart';
 import '../contacts/contacts_screen.dart';
@@ -28,6 +32,7 @@ enum _ToyFilter { all, listed, unlisted, loans }
 class _ProfileScreenState extends State<ProfileScreen> {
   UserModel? _user;
   List<ToyModel> _toys = [];
+  List<ChildModel> _children = [];
   int? _me;
   _ToyFilter _filter = _ToyFilter.all;
   bool _loading = true;
@@ -64,12 +69,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final results = await Future.wait([
         ProfileApi.getMe(),
         ToysApi.getMyToys(),
+        ProfileApi.getMyChildren(),
       ]);
       if (mounted) {
         setState(() {
           _me = me;
           _user = results[0] as UserModel;
           _toys = results[1] as List<ToyModel>;
+          _children = results[2] as List<ChildModel>;
         });
       }
     } on ApiException catch (e) {
@@ -141,6 +148,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildHeader(),
                     _buildStats(),
                     _buildContactsTile(),
+                    _buildChildren(),
                     _buildMyToys(),
                     const SizedBox(height: 24),
                   ],
@@ -235,6 +243,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
           context,
           MaterialPageRoute(builder: (_) => const ContactsScreen()),
         ),
+      ),
+    );
+  }
+
+  Future<void> _editChild([ChildModel? child]) async {
+    final changed = await ChildFormSheet.show(context, child: child);
+    if (!changed) return;
+    try {
+      final kids = await ProfileApi.getMyChildren();
+      if (mounted) setState(() => _children = kids);
+    } on ApiException catch (e) {
+      if (mounted) AppSnackbar.error(context, e.message);
+    }
+  }
+
+  Widget _buildChildren() {
+    return Container(
+      color: AppColors.surfaceContainer,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('My Children', style: AppTextStyles.headline),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => _editChild(),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+          if (_children.isEmpty)
+            Text(
+              'Add your children and their birthdays so your contacts can send them a gift.',
+              style: AppTextStyles.labelSec,
+            )
+          else
+            ..._children.map((c) => Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: ChildTile(
+                    child: c,
+                    showVisibility: true,
+                    onTap: () => _editChild(c),
+                    trailing: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
+                  ),
+                )),
+        ],
       ),
     );
   }

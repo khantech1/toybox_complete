@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../api/profile_api.dart';
+import '../../models/child_model.dart';
 import '../../models/toy_model.dart';
 import '../../models/user_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/child_tile.dart';
 import '../../widgets/state_widgets.dart';
+import '../children/birthday_gift_screen.dart';
 import '../toys/toy_detail_screen.dart';
 
 /// Another user's profile and the toys they own that you are allowed to see.
@@ -21,6 +24,7 @@ class ContactProfileScreen extends StatefulWidget {
 class _ContactProfileScreenState extends State<ContactProfileScreen> {
   UserModel? _user;
   List<ToyModel> _toys = [];
+  List<ChildModel> _children = [];
   bool _loading = true;
   String? _error;
 
@@ -39,11 +43,14 @@ class _ContactProfileScreenState extends State<ContactProfileScreen> {
       final results = await Future.wait([
         ProfileApi.getById(widget.userId),
         ProfileApi.getUserToys(widget.userId),
+        ProfileApi.getUserChildren(widget.userId),
       ]);
       if (!mounted) return;
       setState(() {
         _user = results[0] as UserModel;
         _toys = results[1] as List<ToyModel>;
+        _children = (results[2] as List<ChildModel>)
+          ..sort((a, b) => a.daysUntilBirthday.compareTo(b.daysUntilBirthday));
       });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -67,6 +74,7 @@ class _ContactProfileScreenState extends State<ContactProfileScreen> {
                   child: ListView(
                     children: [
                       _buildHeader(),
+                      if (_children.isNotEmpty) _buildChildren(),
                       _buildToys(),
                       const SizedBox(height: 24),
                     ],
@@ -117,6 +125,42 @@ class _ContactProfileScreenState extends State<ContactProfileScreen> {
               style: AppTextStyles.label.copyWith(color: AppColors.success),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChildren() {
+    return Container(
+      color: AppColors.surfaceContainer,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Children', style: AppTextStyles.headline),
+          const SizedBox(height: 4),
+          Text('Send a toy for their birthday.', style: AppTextStyles.labelSec),
+          ..._children.map((c) => Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: ChildTile(
+                  child: c,
+                  trailing: IconButton.filledTonal(
+                    tooltip: 'Send a birthday gift',
+                    icon: const Icon(Icons.card_giftcard_rounded),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => BirthdayGiftScreen(
+                          child: c,
+                          parentId: widget.userId,
+                          parentName: _user!.name,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )),
         ],
       ),
     );

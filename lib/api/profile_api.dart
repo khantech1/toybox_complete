@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../models/user_model.dart';
+import '../models/child_model.dart';
 import '../models/contact_model.dart';
 import '../models/toy_model.dart';
 import '../utils/constants.dart';
@@ -54,6 +55,69 @@ class ProfileApi {
     }
     return user;
   }
+
+  // ── Children ───────────────────────────────────────────────────────────────
+
+  static List<ChildModel> _children(dynamic data) => (data as List)
+      .map((e) => ChildModel.fromJson(e as Map<String, dynamic>))
+      .toList();
+
+  static Future<List<ChildModel>> getMyChildren() async =>
+      _children(await ApiClient.get('${AppConstants.profile}/children'));
+
+  /// Another user's children that the current user is allowed to see.
+  static Future<List<ChildModel>> getUserChildren(int userId) async =>
+      _children(await ApiClient.get('${AppConstants.profile}/$userId/children'));
+
+  /// Upcoming birthdays of contacts' children, soonest first.
+  static Future<List<ChildModel>> getUpcomingBirthdays({int days = 30}) async =>
+      _children(await ApiClient.get(
+        '${AppConstants.contacts}/birthdays',
+        params: {'days': days.toString()},
+      ));
+
+  static Map<String, dynamic> _childBody(
+    String name,
+    DateTime birthDate,
+    String? interests,
+    bool visible,
+  ) =>
+      {
+        'name': name,
+        'birth_date': ChildModel.formatDate(birthDate),
+        'interests': (interests == null || interests.trim().isEmpty) ? null : interests.trim(),
+        'is_visible_to_contacts': visible,
+      };
+
+  static Future<ChildModel> addChild({
+    required String name,
+    required DateTime birthDate,
+    String? interests,
+    bool isVisibleToContacts = true,
+  }) async {
+    final data = await ApiClient.post(
+      '${AppConstants.profile}/children',
+      _childBody(name, birthDate, interests, isVisibleToContacts),
+    );
+    return ChildModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  static Future<ChildModel> updateChild({
+    required int childId,
+    required String name,
+    required DateTime birthDate,
+    String? interests,
+    bool isVisibleToContacts = true,
+  }) async {
+    final data = await ApiClient.put(
+      '${AppConstants.profile}/children/$childId',
+      _childBody(name, birthDate, interests, isVisibleToContacts),
+    );
+    return ChildModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteChild(int childId) =>
+      ApiClient.delete('${AppConstants.profile}/children/$childId');
 
   // ── Contacts ───────────────────────────────────────────────────────────────
 

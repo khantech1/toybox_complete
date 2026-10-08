@@ -9,6 +9,10 @@ class GiftModel {
   final int toUserId;
   final String status;
   final String? message;
+
+  /// Set for birthday gifts to one of the recipient's children.
+  final int? childId;
+  final String? childName;
   final DateTime createdAt;
   final DateTime? respondedAt;
   final ToyModel? toy;
@@ -23,6 +27,8 @@ class GiftModel {
     required this.status,
     required this.createdAt,
     this.message,
+    this.childId,
+    this.childName,
     this.respondedAt,
     this.toy,
     this.fromUser,
@@ -37,6 +43,8 @@ class GiftModel {
       toUserId: json['to_user_id'] as int,
       status: json['status'] as String,
       message: json['message'] as String?,
+      childId: json['child_id'] as int?,
+      childName: json['child_name'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       respondedAt: json['responded_at'] != null
           ? DateTime.parse(json['responded_at'] as String)

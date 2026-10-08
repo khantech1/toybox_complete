@@ -108,6 +108,27 @@ class _GiftDetailScreenState extends State<GiftDetailScreen> {
                         StatusBadge(status: g.status),
                       ],
                     ),
+                    if (g.childName != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningLight,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.cake_rounded, size: 14, color: AppColors.warning),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Birthday gift for ${g.childName}',
+                              style: AppTextStyles.label.copyWith(color: AppColors.warning),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     InkWell(
                       onTap: g.toy == null
