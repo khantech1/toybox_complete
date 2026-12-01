@@ -8,6 +8,7 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/formatters.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/decline_reason_sheet.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
@@ -68,6 +69,16 @@ class _GiftDetailScreenState extends State<GiftDetailScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _decline() async {
+    final reason = await DeclineReasonSheet.show(
+      context,
+      title: 'Decline gift',
+      suggestions: DeclineReasonSheet.giftSuggestions,
+    );
+    if (reason == null || !mounted) return;
+    await _act((id) => GiftsApi.decline(id, reason: reason), 'Gift declined');
   }
 
   @override
@@ -200,6 +211,32 @@ class _GiftDetailScreenState extends State<GiftDetailScreen> {
                   ),
                 ),
               ],
+              if (g.declineReason != null && g.declineReason!.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SectionCard(
+                  color: AppColors.errorLight,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Reason for declining',
+                              style: AppTextStyles.bodyMed.copyWith(color: AppColors.error),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(g.declineReason!, style: AppTextStyles.body),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -222,7 +259,7 @@ class _GiftDetailScreenState extends State<GiftDetailScreen> {
                         const SizedBox(height: 10),
                         SecondaryButton(
                           label: 'Decline',
-                          onTap: _busy ? null : () => _act(GiftsApi.decline, 'Gift declined'),
+                          onTap: _busy ? null : _decline,
                         ),
                       ],
                     )

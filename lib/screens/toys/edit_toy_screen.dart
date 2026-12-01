@@ -16,6 +16,7 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/state_widgets.dart';
 
@@ -49,6 +50,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
   // The API doesn't return current visibility, so only send it if the user changes it.
   bool _visibilityTouched = false;
   late bool _isListed;
+  late String _exchangeType;
   bool _loading = false;
   bool _initLoading = true;
 
@@ -66,6 +68,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
     _condition = t.conditionStatus ?? 5;
     _isListed = t.isListed;
+    _exchangeType = t.exchangeType;
 
     _loadInit();
   }
@@ -139,6 +142,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
         visibleToUserIds:
             _visibilityTouched && !_visibleToAll ? _selectedContactIds : null,
         isListed: _isListed != widget.toy.isListed ? _isListed : null,
+        exchangeType: _exchangeType != widget.toy.exchangeType ? _exchangeType : null,
       );
 
       if (_newImages.isNotEmpty) {
@@ -328,6 +332,13 @@ class _EditToyScreenState extends State<EditToyScreen> {
               ),
 
               const SizedBox(height: 16),
+
+              ExchangeTypeSelector(
+                value: _exchangeType,
+                onChanged: (v) => setState(() => _exchangeType = v),
+              ),
+
+              const SizedBox(height: 8),
 
               Text('Visible To', style: AppTextStyles.microUpper),
               const SizedBox(height: 8),

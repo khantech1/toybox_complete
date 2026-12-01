@@ -10,6 +10,7 @@ import '../../utils/formatters.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/condition_rating_bar.dart';
+import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
@@ -322,6 +323,15 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
                         color: AppColors.success, bg: AppColors.successLight)
                     : _tag(Icons.inventory_2_outlined, 'In my toys (not listed)',
                         color: AppColors.textSecondary, bg: AppColors.border),
+              if (toy.isListed)
+                _tag(
+                  ToyExchangeTypes.icon(toy.exchangeType),
+                  switch (toy.exchangeType) {
+                    ToyExchangeTypes.permanent => 'Permanent exchange only',
+                    ToyExchangeTypes.temporary => 'Temporary exchange only',
+                    _ => 'Permanent or temporary exchange',
+                  },
+                ),
               if (toy.priorityCount > 0)
                 _tag(
                   Icons.star_rounded,

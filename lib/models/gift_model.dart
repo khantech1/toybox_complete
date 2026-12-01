@@ -10,6 +10,9 @@ class GiftModel {
   final String status;
   final String? message;
 
+  /// Why the recipient declined.
+  final String? declineReason;
+
   /// Set for birthday gifts to one of the recipient's children.
   final int? childId;
   final String? childName;
@@ -27,6 +30,7 @@ class GiftModel {
     required this.status,
     required this.createdAt,
     this.message,
+    this.declineReason,
     this.childId,
     this.childName,
     this.respondedAt,
@@ -43,6 +47,7 @@ class GiftModel {
       toUserId: json['to_user_id'] as int,
       status: json['status'] as String,
       message: json['message'] as String?,
+      declineReason: json['decline_reason'] as String?,
       childId: json['child_id'] as int?,
       childName: json['child_name'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),

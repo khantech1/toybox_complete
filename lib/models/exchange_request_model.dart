@@ -11,6 +11,9 @@ class ExchangeRequestModel {
   final String exchangeType;
   final DateTime createdAt;
   final String? message;
+
+  /// Why the receiver declined (or why the request was closed automatically).
+  final String? declineReason;
   final DateTime? returnDueAt;
   final DateTime? loanStartedAt;
   final DateTime? returnedAt;
@@ -33,6 +36,7 @@ class ExchangeRequestModel {
     this.receiverUserId,
     this.exchangeType = 'permanent',
     this.message,
+    this.declineReason,
     this.returnDueAt,
     this.loanStartedAt,
     this.returnedAt,
@@ -63,6 +67,7 @@ class ExchangeRequestModel {
       exchangeType: json['exchange_type'] as String? ?? 'permanent',
       createdAt: DateTime.parse(json['created_at'] as String),
       message: json['message'] as String?,
+      declineReason: json['decline_reason'] as String?,
       returnDueAt: _date(json['return_due_at']),
       loanStartedAt: _date(json['loan_started_at']),
       returnedAt: _date(json['returned_at']),

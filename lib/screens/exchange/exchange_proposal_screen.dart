@@ -10,6 +10,7 @@ import '../../utils/formatters.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
@@ -34,9 +35,13 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
   bool _submitting = false;
   String? _error;
 
+  /// The owner chose a single exchange type for this toy, so the requester can't change it.
+  bool get _typeLocked => widget.requestedToy.hasFixedExchangeType;
+
   @override
   void initState() {
     super.initState();
+    _temporary = widget.requestedToy.exchangeType == ToyExchangeTypes.temporary;
     _loadMyToys();
   }
 
@@ -335,10 +340,27 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                               ),
                             ],
                             selected: {_temporary},
-                            onSelectionChanged: (s) => setState(() => _temporary = s.first),
+                            onSelectionChanged: _typeLocked
+                                ? null
+                                : (s) => setState(() => _temporary = s.first),
                             showSelectedIcon: false,
                           ),
                         ),
+                        if (_typeLocked) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'The owner only accepts ${_temporary ? 'temporary' : 'permanent'} exchanges for this toy.',
+                                  style: AppTextStyles.label.copyWith(color: AppColors.primary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Text(
                           _temporary
@@ -484,7 +506,7 @@ class _ToyOfferTile extends StatelessWidget {
                   Text(toy.toyName, style: AppTextStyles.bodyMed),
                   if (toy.conditionStatus != null)
                     Text(
-                      _conditionLabel(toy.conditionStatus!),
+                      'Condition: ${toy.conditionStatus}/10',
                       style: AppTextStyles.labelSec,
                     ),
                   if (toy.value != null)
@@ -506,12 +528,5 @@ class _ToyOfferTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _conditionLabel(int c) {
-    if (c >= 9) return 'Condition: Like New';
-    if (c >= 7) return 'Condition: Good';
-    if (c >= 5) return 'Condition: Fair';
-    return 'Condition: Worn';
   }
 }

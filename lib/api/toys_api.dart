@@ -50,6 +50,7 @@ class ToysApi {
     List<int>? visibleToUserIds,
     bool visibleToAll = true,
     bool isListed = true,
+    String exchangeType = 'any',
   }) async {
     final body = <String, dynamic>{
       'toy_name': toyName,
@@ -61,6 +62,7 @@ class ToysApi {
       'visible_to_all': visibleToAll,
       'visible_to_user_ids': visibleToUserIds,
       'is_listed': isListed,
+      'exchange_type': exchangeType,
     };
     body.removeWhere((key, value) => value == null);
     final data = await ApiClient.post(AppConstants.toys, body);
@@ -79,6 +81,7 @@ class ToysApi {
     List<int>? visibleToUserIds,
     bool? visibleToAll,
     bool? isListed,
+    String? exchangeType,
   }) async {
     final body = <String, dynamic>{
       'toy_name': toyName,
@@ -90,6 +93,7 @@ class ToysApi {
       'visible_to_all': visibleToAll,
       'visible_to_user_ids': visibleToUserIds,
       'is_listed': isListed,
+      'exchange_type': exchangeType,
     };
 
     body.removeWhere((key, value) => value == null);

@@ -50,16 +50,16 @@ class ExchangeRequestsApi {
   static Future<ExchangeRequestModel> accept(int requestId) =>
       _put('$requestId/accept');
 
-  /// Declines (receiver) or cancels (initiator) a pending request.
-  static Future<ExchangeRequestModel> decline(int requestId) =>
-      _put('$requestId/decline');
+  /// Declines (receiver, [reason] required) or cancels (initiator) a pending request.
+  static Future<ExchangeRequestModel> decline(int requestId, {String? reason}) =>
+      _put('$requestId/decline', {'reason': ?reason});
 
   /// Confirms the toys of a temporary exchange were returned.
   static Future<ExchangeRequestModel> confirmReturn(int requestId) =>
       _put('$requestId/confirm-return');
 
-  static Future<ExchangeRequestModel> _put(String path) async {
-    final data = await ApiClient.put('${AppConstants.exchangeRequests}/$path', {});
+  static Future<ExchangeRequestModel> _put(String path, [Map<String, dynamic> body = const {}]) async {
+    final data = await ApiClient.put('${AppConstants.exchangeRequests}/$path', body);
     return ExchangeRequestModel.fromJson(
       data['exchange_request'] as Map<String, dynamic>,
     );

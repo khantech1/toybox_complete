@@ -2,7 +2,7 @@ class AppConstants {
   AppConstants._();
   // Local backend on this PC's LAN IP. Live server: 'http://toybox.runasp.net'.
   // Over USB instead: 'http://127.0.0.1:55595' with `adb reverse tcp:55595 tcp:55595`.
-  static const String serverUrl = 'http://192.168.100.35:55595';
+  static const String serverUrl = 'http://10.10.20.42:55595';
   static const String baseUrl = '$serverUrl/api';
 
   static String imageUrl(String? path) {

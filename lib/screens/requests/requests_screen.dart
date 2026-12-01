@@ -381,6 +381,13 @@ class _RequestTile extends StatelessWidget {
                       'Request ${Formatters.money(request.requestedTotalValue)}',
                       style: AppTextStyles.labelSec,
                     ),
+                    if (request.isDeclined && request.declineReason != null)
+                      Text(
+                        'Reason: ${request.declineReason}',
+                        style: AppTextStyles.labelSec.copyWith(color: AppColors.error),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
               ),

@@ -14,6 +14,7 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/state_widgets.dart';
 
@@ -41,6 +42,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
   int _condition = 5;
   bool _visibleToAll = true;
   bool _listForExchange = true;
+  String _exchangeType = ToyExchangeTypes.any;
   bool _loading = false;
   bool _initLoading = true;
 
@@ -107,6 +109,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
         visibleToAll: _visibleToAll,
         visibleToUserIds: _visibleToAll ? null : _selectedContactIds,
         isListed: _listForExchange,
+        exchangeType: _exchangeType,
       );
       await ToysApi.uploadImages(toy.toyId, _images);
       if (!mounted) return;
@@ -137,6 +140,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
       _condition = 5;
       _visibleToAll = true;
       _listForExchange = true;
+      _exchangeType = ToyExchangeTypes.any;
       _selectedContactIds = [];
     });
   }
@@ -277,6 +281,15 @@ class _AddToyScreenState extends State<AddToyScreen> {
                 style: AppTextStyles.labelSec,
               ),
               const SizedBox(height: 16),
+
+              // ── Exchange type ───────────────────────────────────────────
+              if (_listForExchange) ...[
+                ExchangeTypeSelector(
+                  value: _exchangeType,
+                  onChanged: (v) => setState(() => _exchangeType = v),
+                ),
+                const SizedBox(height: 8),
+              ],
 
               // ── Visible To ──────────────────────────────────────────────
               Text('Visible To', style: AppTextStyles.microUpper),

@@ -37,11 +37,12 @@ class GiftsApi {
   }
 
   static Future<GiftModel> accept(int giftId) => _put('$giftId/accept');
-  static Future<GiftModel> decline(int giftId) => _put('$giftId/decline');
+  static Future<GiftModel> decline(int giftId, {required String reason}) =>
+      _put('$giftId/decline', {'reason': reason});
   static Future<GiftModel> cancel(int giftId) => _put('$giftId/cancel');
 
-  static Future<GiftModel> _put(String path) async {
-    final data = await ApiClient.put('${AppConstants.gifts}/$path', {});
+  static Future<GiftModel> _put(String path, [Map<String, dynamic> body = const {}]) async {
+    final data = await ApiClient.put('${AppConstants.gifts}/$path', body);
     return GiftModel.fromJson(data['gift'] as Map<String, dynamic>);
   }
 }

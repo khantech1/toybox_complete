@@ -10,6 +10,7 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/formatters.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/decline_reason_sheet.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/section_card.dart';
 import '../../widgets/state_widgets.dart';
@@ -111,22 +112,28 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     if (ok) await _act(ExchangeRequestsApi.accept, 'Request accepted!');
   }
 
-  Future<void> _decline(bool isInitiator) async {
+  Future<void> _cancel() async {
     final ok = await _confirm(
-      isInitiator ? 'Cancel request' : 'Decline request',
-      isInitiator
-          ? 'Withdraw your exchange request?'
-          : 'Are you sure you want to decline this exchange?',
-      isInitiator ? 'Cancel request' : 'Decline',
+      'Cancel request',
+      'Withdraw your exchange request?',
+      'Cancel request',
       danger: true,
     );
-    if (ok) {
-      await _act(
-        ExchangeRequestsApi.decline,
-        isInitiator ? 'Request cancelled' : 'Request declined',
-        pop: true,
-      );
-    }
+    if (ok) await _act(ExchangeRequestsApi.decline, 'Request cancelled', pop: true);
+  }
+
+  Future<void> _decline() async {
+    final reason = await DeclineReasonSheet.show(
+      context,
+      title: 'Decline request',
+      suggestions: DeclineReasonSheet.exchangeSuggestions,
+    );
+    if (reason == null || !mounted) return;
+    await _act(
+      (id) => ExchangeRequestsApi.decline(id, reason: reason),
+      'Request declined',
+      pop: true,
+    );
   }
 
   Future<void> _confirmReturn() async {
@@ -174,6 +181,10 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 _buildHeader(req),
+                if (req.isDeclined && req.declineReason != null) ...[
+                  const SizedBox(height: 16),
+                  _buildDeclineReason(req),
+                ],
                 if (req.isTemporary) ...[
                   const SizedBox(height: 16),
                   _buildLoanPanel(req, isInitiator),
@@ -246,6 +257,38 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
         ),
         StatusBadge(status: req.isOverdue ? 'overdue' : req.status),
       ],
+    );
+  }
+
+  Widget _buildDeclineReason(ExchangeRequestModel req) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.errorLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.error),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reason for declining',
+                  style: AppTextStyles.bodyMed.copyWith(color: AppColors.error),
+                ),
+                const SizedBox(height: 4),
+                Text(req.declineReason!, style: AppTextStyles.body),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -375,14 +418,14 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           const SizedBox(height: 10),
           SecondaryButton(
             label: 'Decline',
-            onTap: _actionLoading ? null : () => _decline(false),
+            onTap: _actionLoading ? null : _decline,
           ),
         ],
       );
     } else if (req.isPending && isInitiator) {
       content = SecondaryButton(
         label: 'Cancel Request',
-        onTap: _actionLoading ? null : () => _decline(true),
+        onTap: _actionLoading ? null : _cancel,
       );
     } else if (req.isActiveLoan) {
       content = req.returnConfirmedBy(_me)

@@ -15,6 +15,9 @@ class ToyModel {
   /// Listed for exchange in contacts' catalogs. Unlisted toys are only in "my toys".
   final bool isListed;
 
+  /// Exchange types the owner accepts: 'permanent' | 'temporary' | 'any' (requester chooses).
+  final String exchangeType;
+
   /// Who has the toy right now; differs from the owner during a temporary exchange.
   final int currentHolderUserId;
   final bool isOnLoan;
@@ -41,6 +44,7 @@ class ToyModel {
     this.conditionStatus,
     this.value,
     this.isListed = true,
+    this.exchangeType = 'any',
     int? currentHolderUserId,
     this.isOnLoan = false,
     this.priorityCount = 0,
@@ -65,6 +69,7 @@ class ToyModel {
       conditionStatus: json['condition_status'] as int?,
       value: json['value'] != null ? (json['value'] as num).toDouble() : null,
       isListed: json['is_listed'] as bool? ?? true,
+      exchangeType: json['exchange_type'] as String? ?? 'any',
       currentHolderUserId: json['current_holder_user_id'] as int? ?? ownerId,
       isOnLoan: json['is_on_loan'] as bool? ?? false,
       priorityCount: json['priority_count'] as int? ?? 0,
@@ -100,7 +105,11 @@ class ToyModel {
         'condition_status': conditionStatus,
         'value': value,
         'is_listed': isListed,
+        'exchange_type': exchangeType,
       };
+
+  /// True when the owner fixed the exchange type, so the requester cannot choose.
+  bool get hasFixedExchangeType => exchangeType != 'any';
 
   String? get primaryImageUrl => images.isNotEmpty ? images.first.imageUrl : null;
 
