@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/toy_model.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/formatters.dart';
 import 'app_network_image.dart';
 
 class ToyCard extends StatelessWidget {
@@ -128,7 +129,7 @@ class ToyCard extends StatelessWidget {
                   if (toy.owner != null)
                     Row(
                       children: [
-                        Text('Listed by ', style: AppTextStyles.labelSec),
+                        Text('Owned by ', style: AppTextStyles.labelSec),
                         Text(
                           toy.owner!.name,
                           style: AppTextStyles.label.copyWith(
@@ -151,7 +152,7 @@ class ToyCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         toy.value != null
-                            ? 'Rs. ${toy.value!.toStringAsFixed(0)}'
+                            ? Formatters.money(toy.value)
                             : 'N/A',
                         style: AppTextStyles.title,
                       ),

@@ -215,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           _StatTile(value: '${owned.length}', label: 'TOYS OWNED'),
           Container(width: 1, height: 40, color: AppColors.border),
-          _StatTile(value: '$listed', label: 'LISTED'),
+          _StatTile(value: '$listed', label: 'PUBLIC'),
           Container(width: 1, height: 40, color: AppColors.border),
           _StatTile(value: '$onLoan', label: 'ON LOAN'),
         ],
@@ -313,8 +313,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Row(
               children: [
                 _filterChip('All', _ToyFilter.all),
-                _filterChip('Listed', _ToyFilter.listed),
-                _filterChip('Not listed', _ToyFilter.unlisted),
+                _filterChip('Public', _ToyFilter.listed),
+                _filterChip('Private', _ToyFilter.unlisted),
                 _filterChip('Loans', _ToyFilter.loans),
               ],
             ),
@@ -407,8 +407,8 @@ class _ToyGridItem extends StatelessWidget {
   (String, Color, Color) get _badge {
     if (toy.isBorrowedBy(me)) return ('BORROWED', AppColors.primary, AppColors.primaryLight);
     if (toy.isOnLoan) return ('LENT OUT', AppColors.warning, AppColors.warningLight);
-    if (toy.isListed) return ('LISTED', AppColors.success, AppColors.successLight);
-    return ('MY TOY', AppColors.textSecondary, AppColors.border);
+    if (toy.isListed) return ('PUBLIC', AppColors.success, AppColors.successLight);
+    return ('PRIVATE', AppColors.textSecondary, AppColors.border);
   }
 
   @override

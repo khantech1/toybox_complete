@@ -6,6 +6,7 @@ import '../../models/toy_model.dart';
 import '../../models/user_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/formatters.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/child_tile.dart';
 import '../../widgets/state_widgets.dart';
@@ -179,7 +180,7 @@ class _ContactProfileScreenState extends State<ContactProfileScreen> {
             children: [
               Text('Their Toys', style: AppTextStyles.headline),
               const Spacer(),
-              Text('${_toys.length} owned · $listed listed', style: AppTextStyles.labelSec),
+              Text('${_toys.length} owned · $listed public', style: AppTextStyles.labelSec),
             ],
           ),
           const SizedBox(height: 4),
@@ -231,8 +232,8 @@ class _ToyTile extends StatelessWidget {
     final (label, color, bg) = toy.isOnLoan
         ? ('ON LOAN', AppColors.primary, AppColors.primaryLight)
         : toy.isListed
-            ? ('LISTED', AppColors.success, AppColors.successLight)
-            : ('NOT LISTED', AppColors.textSecondary, AppColors.border);
+            ? ('PUBLIC', AppColors.success, AppColors.successLight)
+            : ('PRIVATE', AppColors.textSecondary, AppColors.border);
 
     return GestureDetector(
       onTap: onTap,
@@ -285,7 +286,7 @@ class _ToyTile extends StatelessWidget {
                   ),
                   if (toy.value != null)
                     Text(
-                      'Rs. ${toy.value!.toStringAsFixed(0)}',
+                      Formatters.money(toy.value),
                       style: AppTextStyles.label.copyWith(color: AppColors.primary),
                     ),
                 ],

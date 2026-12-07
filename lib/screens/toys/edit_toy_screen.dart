@@ -16,6 +16,8 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_network_image.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/choice_toggle.dart';
+import '../../widgets/contact_visibility_selector.dart';
 import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/state_widgets.dart';
@@ -38,7 +40,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
   List<CategoryModel> _categories = [];
   List<ContactModel> _contacts = [];
-  final List<int> _selectedContactIds = [];
+  List<int> _selectedContactIds = [];
   List<File> _newImages = [];
 
   CategoryModel? _selectedCat;
@@ -46,8 +48,8 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
   late int _condition;
 
-  bool _visibleToAll = true;
-  // The API doesn't return current visibility, so only send it if the user changes it.
+  late String _visibility;
+  // Only send the audience when the user changes it.
   bool _visibilityTouched = false;
   late bool _isListed;
   late String _exchangeType;
@@ -69,6 +71,8 @@ class _EditToyScreenState extends State<EditToyScreen> {
     _condition = t.conditionStatus ?? 5;
     _isListed = t.isListed;
     _exchangeType = t.exchangeType;
+    _visibility = t.visibility ?? ToyVisibilityModes.all;
+    _selectedContactIds = [...t.visibilityUserIds];
 
     _loadInit();
   }
@@ -110,8 +114,6 @@ class _EditToyScreenState extends State<EditToyScreen> {
             orElse: () => cats.first,
           );
         }
-
-        _visibleToAll = true;
       });
     } catch (_) {
       // keep screen usable even if loading contacts/categories fails
@@ -138,9 +140,10 @@ class _EditToyScreenState extends State<EditToyScreen> {
         desiredCategoryId: _desiredCat?.categoryId,
         conditionStatus: _condition,
         value: double.tryParse(_worthCtrl.text.trim()),
-        visibleToAll: _visibilityTouched ? _visibleToAll : null,
-        visibleToUserIds:
-            _visibilityTouched && !_visibleToAll ? _selectedContactIds : null,
+        visibility: _visibilityTouched ? _visibility : null,
+        visibilityUserIds: _visibilityTouched && _visibility != ToyVisibilityModes.all
+            ? _selectedContactIds
+            : null,
         isListed: _isListed != widget.toy.isListed ? _isListed : null,
         exchangeType: _exchangeType != widget.toy.exchangeType ? _exchangeType : null,
       );
@@ -165,7 +168,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Delete Toy'),
-        content: const Text('Are you sure you want to delete this listing?'),
+        content: const Text('Are you sure you want to delete this toy?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -309,26 +312,9 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
               const SizedBox(height: 16),
 
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.borderMed),
-                ),
-                child: SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Listed for exchange', style: AppTextStyles.body),
-                  subtitle: Text(
-                    _isListed
-                        ? 'Shown in your contacts\' catalog'
-                        : 'Only in your toys',
-                    style: AppTextStyles.labelSec,
-                  ),
-                  value: _isListed,
-                  onChanged: (v) => setState(() => _isListed = v),
-                  activeThumbColor: AppColors.primary,
-                ),
+              ListingToggle(
+                isPublic: _isListed,
+                onChanged: (v) => setState(() => _isListed = v),
               ),
 
               const SizedBox(height: 16),
@@ -340,130 +326,16 @@ class _EditToyScreenState extends State<EditToyScreen> {
 
               const SizedBox(height: 8),
 
-              Text('Visible To', style: AppTextStyles.microUpper),
-              const SizedBox(height: 8),
-
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.borderMed),
-                ),
-                child: Row(
-                  children: [
-                    Text('All Contacts', style: AppTextStyles.body),
-                    const Spacer(),
-                    Switch.adaptive(
-                      value: _visibleToAll,
-                      onChanged: (v) {
-                        setState(() {
-                          _visibleToAll = v;
-                          _visibilityTouched = true;
-                          if (v) _selectedContactIds.clear();
-                        });
-                      },
-                      activeColor: AppColors.primary,
-                    ),
-                  ],
-                ),
+              ContactVisibilitySelector(
+                mode: _visibility,
+                selectedIds: _selectedContactIds,
+                contacts: _contacts,
+                onChanged: (mode, ids) => setState(() {
+                  _visibility = mode;
+                  _selectedContactIds = ids;
+                  _visibilityTouched = true;
+                }),
               ),
-
-              if (!_visibleToAll) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.primary),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Select Specific Contacts',
-                        style: AppTextStyles.bodyMed.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (_contacts.isEmpty)
-                        Text('No contacts found', style: AppTextStyles.labelSec)
-                      else
-                        SizedBox(
-                          height: 65,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _contacts.length,
-                            itemBuilder: (_, i) {
-                              final c = _contacts[i];
-                              final selected = _selectedContactIds.contains(
-                                c.contactId,
-                              );
-
-                              return GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _visibilityTouched = true;
-                                    if (selected) {
-                                      _selectedContactIds.remove(c.contactId);
-                                    } else {
-                                      _selectedContactIds.add(c.contactId);
-                                    }
-                                  });
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 12),
-                                  child: Column(
-                                    children: [
-                                      Stack(
-                                        children: [
-                                          UserAvatar(
-                                            imageUrl: c.contactUser?.profilePic,
-                                            name: c.contactUser?.name,
-                                            size: 40,
-                                          ),
-                                          if (selected)
-                                            Positioned(
-                                              right: 0,
-                                              bottom: 0,
-                                              child: Container(
-                                                width: 14,
-                                                height: 14,
-                                                decoration: const BoxDecoration(
-                                                  color: AppColors.primary,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: const Icon(
-                                                  Icons.check,
-                                                  color: Colors.white,
-                                                  size: 9,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        c.contactUser?.name.split(' ').first ??
-                                            'User',
-                                        style: AppTextStyles.micro,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
 
               const SizedBox(height: 16),
 
@@ -538,7 +410,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
               const SizedBox(height: 16),
 
               AppTextField(
-                label: 'Estimated Worth',
+                label: 'Estimated Value',
                 hint: '0.00',
                 controller: _worthCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -558,7 +430,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
                 ],
-                validator: (v) => Validators.positiveNumber(v, field: 'Worth'),
+                validator: (v) => Validators.positiveNumber(v, field: 'Value'),
               ),
 
               const SizedBox(height: 16),
@@ -587,7 +459,7 @@ class _EditToyScreenState extends State<EditToyScreen> {
               const SizedBox(height: 28),
 
               PrimaryButton(
-                label: 'Update Listing',
+                label: 'Save Changes',
                 isLoading: _loading,
                 onTap: _submit,
                 leading: const Icon(

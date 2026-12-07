@@ -40,6 +40,7 @@ class StatusBadge extends StatelessWidget {
       case 'returned':
       case 'accepted':
       case 'listed':
+      case 'public':
         return (AppColors.success, AppColors.successLight);
       case 'pending':
         return (AppColors.warning, AppColors.warningLight);

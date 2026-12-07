@@ -6,6 +6,7 @@ import '../../models/child_model.dart';
 import '../../models/toy_model.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../utils/formatters.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
@@ -197,7 +198,7 @@ class _ToyChoice extends StatelessWidget {
                   Text(toy.toyName, style: AppTextStyles.bodyMed),
                   if (toy.value != null)
                     Text(
-                      'Est. Value: Rs. ${toy.value!.toStringAsFixed(0)}',
+                      'Est. Value: ${Formatters.money(toy.value)}',
                       style: AppTextStyles.labelSec,
                     ),
                 ],

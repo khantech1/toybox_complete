@@ -105,8 +105,8 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     final ok = await _confirm(
       'Accept exchange?',
       r.isTemporary
-          ? 'You will swap toys until ${Formatters.dateTime(r.returnDueAt!)}. Ownership does not change.'
-          : 'Ownership of the toys will be swapped. Received toys go to your toys (not listed).',
+          ? 'You will exchange toys until ${Formatters.dateTime(r.returnDueAt!)}. Ownership does not change.'
+          : 'Ownership of the toys will be swapped. Received toys are added to your toys as private.',
       'Accept',
     );
     if (ok) await _act(ExchangeRequestsApi.accept, 'Request accepted!');
@@ -520,7 +520,7 @@ class _ValueRow extends StatelessWidget {
         Text(label, style: AppTextStyles.bodySec),
         const Spacer(),
         Text(
-          'Rs. ${value.toStringAsFixed(2)}',
+          Formatters.money(value),
           style: AppTextStyles.title.copyWith(
             color: highlight ? AppColors.primary : AppColors.textPrimary,
           ),

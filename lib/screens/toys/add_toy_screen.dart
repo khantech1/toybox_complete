@@ -12,8 +12,9 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/validators.dart';
-import '../../widgets/app_network_image.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/choice_toggle.dart';
+import '../../widgets/contact_visibility_selector.dart';
 import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/state_widgets.dart';
@@ -40,7 +41,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
   CategoryModel? _selectedCategory;
   CategoryModel? _desiredCategory;
   int _condition = 5;
-  bool _visibleToAll = true;
+  String _visibility = ToyVisibilityModes.all;
   bool _listForExchange = true;
   String _exchangeType = ToyExchangeTypes.any;
   bool _loading = false;
@@ -106,8 +107,8 @@ class _AddToyScreenState extends State<AddToyScreen> {
         desiredCategoryId: _desiredCategory?.categoryId,
         conditionStatus: _condition,
         value: double.tryParse(_worthCtrl.text.trim()),
-        visibleToAll: _visibleToAll,
-        visibleToUserIds: _visibleToAll ? null : _selectedContactIds,
+        visibility: _visibility,
+        visibilityUserIds: _visibility == ToyVisibilityModes.all ? null : _selectedContactIds,
         isListed: _listForExchange,
         exchangeType: _exchangeType,
       );
@@ -116,8 +117,8 @@ class _AddToyScreenState extends State<AddToyScreen> {
       AppSnackbar.success(
         context,
         _listForExchange
-            ? 'Toy listed for exchange!'
-            : 'Toy added to your toys. List it any time from Profile.',
+            ? 'Toy added and made public!'
+            : 'Toy added as private. Make it public any time from Profile.',
       );
       _resetForm();
     } on ApiException catch (e) {
@@ -138,7 +139,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
       _selectedCategory = null;
       _desiredCategory = null;
       _condition = 5;
-      _visibleToAll = true;
+      _visibility = ToyVisibilityModes.all;
       _listForExchange = true;
       _exchangeType = ToyExchangeTypes.any;
       _selectedContactIds = [];
@@ -250,35 +251,10 @@ class _AddToyScreenState extends State<AddToyScreen> {
               ),
               const SizedBox(height: 16),
 
-              // ── Listing choice ──────────────────────────────────────────
-              Text('Add To', style: AppTextStyles.microUpper),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: false,
-                      icon: Icon(Icons.inventory_2_outlined, size: 18),
-                      label: Text('Just my toys'),
-                    ),
-                    ButtonSegment(
-                      value: true,
-                      icon: Icon(Icons.storefront_outlined, size: 18),
-                      label: Text('List for exchange'),
-                    ),
-                  ],
-                  selected: {_listForExchange},
-                  onSelectionChanged: (s) => setState(() => _listForExchange = s.first),
-                  showSelectedIcon: false,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _listForExchange
-                    ? 'Your contacts will see it in their catalog and can request it.'
-                    : 'Only you will see it in your toys. Contacts can still view it on your profile and mark it as a priority.',
-                style: AppTextStyles.labelSec,
+              // ── Privacy ─────────────────────────────────────────────────
+              ListingToggle(
+                isPublic: _listForExchange,
+                onChanged: (v) => setState(() => _listForExchange = v),
               ),
               const SizedBox(height: 16),
 
@@ -292,118 +268,15 @@ class _AddToyScreenState extends State<AddToyScreen> {
               ],
 
               // ── Visible To ──────────────────────────────────────────────
-              Text('Visible To', style: AppTextStyles.microUpper),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.borderMed),
-                ),
-                child: Row(
-                  children: [
-                    Text('All Contacts', style: AppTextStyles.body),
-                    const Spacer(),
-                    Switch.adaptive(
-                      value: _visibleToAll,
-                      onChanged: (v) => setState(() => _visibleToAll = v),
-                      activeColor: AppColors.primary,
-                    ),
-                  ],
-                ),
+              ContactVisibilitySelector(
+                mode: _visibility,
+                selectedIds: _selectedContactIds,
+                contacts: _contacts,
+                onChanged: (mode, ids) => setState(() {
+                  _visibility = mode;
+                  _selectedContactIds = ids;
+                }),
               ),
-              if (!_visibleToAll) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.primary),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Select Specific Contacts',
-                        style: AppTextStyles.bodyMed.copyWith(
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (_contacts.isEmpty)
-                        Text('No contacts found', style: AppTextStyles.labelSec)
-                      else
-                        SizedBox(
-                          height: 65,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _contacts.length,
-                            itemBuilder: (_, i) {
-                              final c = _contacts[i];
-                              final selected = _selectedContactIds.contains(
-                                c.contactId,
-                              );
-                              return GestureDetector(
-                                onTap: () => setState(() {
-                                  if (selected) {
-                                    _selectedContactIds.remove(c.contactId);
-                                  } else {
-                                    _selectedContactIds.add(c.contactId);
-                                  }
-                                }),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 12),
-                                  child: Column(
-                                    children: [
-                                      Stack(
-                                        children: [
-                                          UserAvatar(
-                                            imageUrl: c.contactUser?.profilePic,
-                                            name: c.contactUser?.name,
-                                            size: 40,
-                                          ),
-                                          if (selected)
-                                            Positioned(
-                                              right: 0,
-                                              bottom: 0,
-                                              child: Container(
-                                                width: 14,
-                                                height: 14,
-                                                decoration: const BoxDecoration(
-                                                  color: AppColors.primary,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: const Icon(
-                                                  Icons.check,
-                                                  color: Colors.white,
-                                                  size: 9,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        c.contactUser?.name.split(' ').first ??
-                                            'User',
-                                        style: AppTextStyles.micro,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
 
               // ── Category ────────────────────────────────────────────────
@@ -480,9 +353,9 @@ class _AddToyScreenState extends State<AddToyScreen> {
               ),
               const SizedBox(height: 16),
 
-              // ── Estimated Worth ─────────────────────────────────────────
+              // ── Estimated Value ─────────────────────────────────────────
               AppTextField(
-                label: 'Estimated Worth',
+                label: 'Estimated Value',
                 hint: '0.00',
                 controller: _worthCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -502,7 +375,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}')),
                 ],
-                validator: (v) => Validators.positiveNumber(v, field: 'Worth'),
+                validator: (v) => Validators.positiveNumber(v, field: 'Value'),
               ),
               const SizedBox(height: 16),
 
@@ -529,7 +402,7 @@ class _AddToyScreenState extends State<AddToyScreen> {
               const SizedBox(height: 28),
 
               PrimaryButton(
-                label: _listForExchange ? 'List Toy' : 'Add to My Toys',
+                label: _listForExchange ? 'Add as Public' : 'Add as Private',
                 isLoading: _loading,
                 onTap: _submit,
                 trailing: const Icon(

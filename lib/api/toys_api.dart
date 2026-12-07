@@ -47,8 +47,8 @@ class ToysApi {
     int? desiredCategoryId,
     int? conditionStatus,
     double? value,
-    List<int>? visibleToUserIds,
-    bool visibleToAll = true,
+    String visibility = 'all',
+    List<int>? visibilityUserIds,
     bool isListed = true,
     String exchangeType = 'any',
   }) async {
@@ -59,8 +59,8 @@ class ToysApi {
       'desired_category_id': desiredCategoryId,
       'condition_status': conditionStatus,
       'value': value,
-      'visible_to_all': visibleToAll,
-      'visible_to_user_ids': visibleToUserIds,
+      'visibility': visibility,
+      'visibility_user_ids': visibilityUserIds,
       'is_listed': isListed,
       'exchange_type': exchangeType,
     };
@@ -78,8 +78,8 @@ class ToysApi {
     int? desiredCategoryId,
     int? conditionStatus,
     double? value,
-    List<int>? visibleToUserIds,
-    bool? visibleToAll,
+    String? visibility,
+    List<int>? visibilityUserIds,
     bool? isListed,
     String? exchangeType,
   }) async {
@@ -90,8 +90,8 @@ class ToysApi {
       'desired_category_id': desiredCategoryId,
       'condition_status': conditionStatus,
       'value': value,
-      'visible_to_all': visibleToAll,
-      'visible_to_user_ids': visibleToUserIds,
+      'visibility': visibility,
+      'visibility_user_ids': visibilityUserIds,
       'is_listed': isListed,
       'exchange_type': exchangeType,
     };

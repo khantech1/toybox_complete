@@ -7,6 +7,7 @@ import '../../theme/app_text_styles.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/choice_toggle.dart';
 import '../../widgets/primary_button.dart';
 
 /// Bottom sheet to add or edit (and delete) one of the user's children.
@@ -198,19 +199,25 @@ class _ChildFormSheetState extends State<ChildFormSheet> {
                 controller: _interestsCtrl,
                 textInputAction: TextInputAction.done,
               ),
+              const SizedBox(height: 16),
+              Text('Birthday Privacy', style: AppTextStyles.microUpper),
               const SizedBox(height: 8),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Show to my contacts', style: AppTextStyles.body),
-                subtitle: Text(
-                  'Contacts can see the birthday and send a gift',
-                  style: AppTextStyles.labelSec,
-                ),
+              ChoiceToggle<bool>(
                 value: _visible,
                 onChanged: (v) => setState(() => _visible = v),
-                activeThumbColor: AppColors.primary,
+                options: const [
+                  ChoiceOption(false, 'Private', icon: Icons.lock_outline),
+                  ChoiceOption(true, 'Public', icon: Icons.public),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
+              Text(
+                _visible
+                    ? 'Your contacts can see the birthday and send a gift.'
+                    : 'Only you can see this birthday.',
+                style: AppTextStyles.labelSec,
+              ),
+              const SizedBox(height: 16),
               PrimaryButton(
                 label: _isEdit ? 'Save' : 'Add Child',
                 isLoading: _saving,

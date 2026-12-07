@@ -18,6 +18,12 @@ class ToyModel {
   /// Exchange types the owner accepts: 'permanent' | 'temporary' | 'any' (requester chooses).
   final String exchangeType;
 
+  /// Owner only: who can see the toy, 'all' | 'except' | 'only' (null for other viewers).
+  final String? visibility;
+
+  /// Owner only: contacts left out ('except') or shared with ('only').
+  final List<int> visibilityUserIds;
+
   /// Who has the toy right now; differs from the owner during a temporary exchange.
   final int currentHolderUserId;
   final bool isOnLoan;
@@ -45,6 +51,8 @@ class ToyModel {
     this.value,
     this.isListed = true,
     this.exchangeType = 'any',
+    this.visibility,
+    this.visibilityUserIds = const [],
     int? currentHolderUserId,
     this.isOnLoan = false,
     this.priorityCount = 0,
@@ -70,6 +78,8 @@ class ToyModel {
       value: json['value'] != null ? (json['value'] as num).toDouble() : null,
       isListed: json['is_listed'] as bool? ?? true,
       exchangeType: json['exchange_type'] as String? ?? 'any',
+      visibility: json['visibility'] as String?,
+      visibilityUserIds: (json['visibility_user_ids'] as List?)?.map((e) => e as int).toList() ?? const [],
       currentHolderUserId: json['current_holder_user_id'] as int? ?? ownerId,
       isOnLoan: json['is_on_loan'] as bool? ?? false,
       priorityCount: json['priority_count'] as int? ?? 0,

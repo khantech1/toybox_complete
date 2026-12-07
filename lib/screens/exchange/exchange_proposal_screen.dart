@@ -193,7 +193,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                                     ),
                                     if (req.value != null)
                                       Text(
-                                        'Est. Value: Rs${req.value!.toStringAsFixed(0)}',
+                                        'Est. Value: ${Formatters.money(req.value)}',
                                         style: AppTextStyles.bodySec,
                                       ),
                                     if (req.conditionStatus != null)
@@ -265,7 +265,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Choose one or more of your items to trade',
+                          'Choose one or more of your toys to offer in exchange',
                           style: AppTextStyles.bodySec,
                         ),
                         const SizedBox(height: 12),
@@ -364,7 +364,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                         const SizedBox(height: 6),
                         Text(
                           _temporary
-                              ? 'You swap toys until the return date, then both of you give them back. Ownership does not change.'
+                              ? 'You exchange toys until the return date, then both of you give them back. Ownership does not change.'
                               : 'Ownership of the toys is swapped for good.',
                           style: AppTextStyles.labelSec,
                         ),
@@ -420,7 +420,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                               ),
                               const Spacer(),
                               Text(
-                                'Rs:${_totalOfferedValue.toStringAsFixed(0)}',
+                                Formatters.money(_totalOfferedValue),
                                 style: AppTextStyles.title,
                               ),
                             ],
@@ -449,7 +449,7 @@ class _ExchangeProposalScreenState extends State<ExchangeProposalScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'BOTH PARTIES MUST CONFIRM THE TRADE',
+                        'BOTH PARTIES MUST CONFIRM THE EXCHANGE',
                         style: AppTextStyles.microUpper,
                         textAlign: TextAlign.center,
                       ),
@@ -511,7 +511,7 @@ class _ToyOfferTile extends StatelessWidget {
                     ),
                   if (toy.value != null)
                     Text(
-                      'Est. Value: Rs:${toy.value!.toStringAsFixed(0)}',
+                      'Est. Value: ${Formatters.money(toy.value)}',
                       style: AppTextStyles.label.copyWith(
                         color: AppColors.primary,
                       ),

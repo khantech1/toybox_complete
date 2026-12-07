@@ -9,6 +9,7 @@ import '../../utils/app_snackbar.dart';
 import '../../utils/formatters.dart';
 import '../../utils/shared_prefs.dart';
 import '../../widgets/app_network_image.dart';
+import '../../widgets/choice_toggle.dart';
 import '../../widgets/condition_rating_bar.dart';
 import '../../widgets/exchange_type_selector.dart';
 import '../../widgets/primary_button.dart';
@@ -84,10 +85,13 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
     }
   }
 
-  Future<void> _toggleListing() => _run(
-        () => ToysApi.setListing(_toy!.toyId, !_toy!.isListed),
-        success: _toy!.isListed ? 'Toy removed from exchange' : 'Toy listed for exchange',
-      );
+  Future<void> _setPublic(bool isPublic) async {
+    if (isPublic == _toy!.isListed) return;
+    await _run(
+      () => ToysApi.setListing(_toy!.toyId, isPublic),
+      success: isPublic ? 'Toy is now public' : 'Toy is now private',
+    );
+  }
 
   Future<void> _togglePriority() => _run(
         () => _toy!.isPrioritizedByMe
@@ -95,7 +99,7 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
             : ToysApi.addPriority(_toy!.toyId),
         success: _toy!.isPrioritizedByMe
             ? 'Removed from your priorities'
-            : "Added to priorities. We'll notify you when it's listed.",
+            : "Added to priorities. We'll notify you when it's made public.",
       );
 
   Future<void> _openGift() async {
@@ -319,9 +323,9 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
                 _tag(Icons.category_outlined, toy.category!.categoryName),
               if (_isOwner)
                 toy.isListed
-                    ? _tag(Icons.storefront_outlined, 'Listed for exchange',
+                    ? _tag(Icons.public, 'Public',
                         color: AppColors.success, bg: AppColors.successLight)
-                    : _tag(Icons.inventory_2_outlined, 'In my toys (not listed)',
+                    : _tag(Icons.lock_outline, 'Private',
                         color: AppColors.textSecondary, bg: AppColors.border),
               if (toy.isListed)
                 _tag(
@@ -418,7 +422,7 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
       if (toy.isOnLoan) {
         children = [
           Text(
-            'Listing and gifting are unavailable while this toy is on loan.',
+            'Privacy and gifting can\'t be changed while this toy is on loan.',
             style: AppTextStyles.labelSec,
             textAlign: TextAlign.center,
           ),
@@ -434,41 +438,19 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
                 textAlign: TextAlign.center,
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 52,
-                  child: OutlinedButton.icon(
-                    onPressed: _busy || toy.hasPendingGift ? null : _toggleListing,
-                    icon: Icon(
-                      toy.isListed ? Icons.visibility_off_outlined : Icons.storefront_outlined,
-                      size: 18,
-                    ),
-                    label: Text(toy.isListed ? 'Unlist' : 'List for Exchange'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: PrimaryButton(
-                  label: 'Gift',
-                  onTap: _busy || toy.hasPendingGift ? null : _openGift,
-                  leading: const Icon(
-                    Icons.card_giftcard_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
-            ],
+          ListingToggle(
+            isPublic: toy.isListed,
+            onChanged: _busy || toy.hasPendingGift ? null : _setPublic,
+          ),
+          const SizedBox(height: 14),
+          PrimaryButton(
+            label: 'Gift',
+            onTap: _busy || toy.hasPendingGift ? null : _openGift,
+            leading: const Icon(
+              Icons.card_giftcard_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
         ];
       }
@@ -522,8 +504,8 @@ class _ToyDetailScreenState extends State<ToyDetailScreen> {
                     )
                   : Text(
                       toy.isPrioritizedByMe
-                          ? "Not listed yet. You'll be notified when it is."
-                          : 'Not listed for exchange. Tap ☆ to get notified when it is.',
+                          ? "This toy is private. You'll be notified when it's made public."
+                          : "This toy is private. Tap ☆ to get notified when it's made public.",
                       style: AppTextStyles.labelSec,
                     ),
             ),
